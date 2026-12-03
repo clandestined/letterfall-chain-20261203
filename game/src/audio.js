@@ -5,6 +5,8 @@
 // breaks the game.
 let ctx = null;
 let enabled = false;
+/** True once the player muted the sound. */
+let muted = false;
 
 /** The shared AudioContext, created lazily. Null when audio is unavailable. */
 function ensure() {
@@ -27,9 +29,18 @@ export const sfx = {
     enabled = true;
     if (c.state === 'suspended') c.resume().catch(() => {});
   },
-  /** One short tone. Does nothing before unlock or when audio is unavailable. */
+  /** True when the sound is muted. */
+  isMuted() {
+    return muted;
+  },
+  /** Flip the mute and return the new state. */
+  toggleMute() {
+    muted = !muted;
+    return muted;
+  },
+  /** One short tone. Does nothing before unlock, when muted, or when audio is unavailable. */
   blip(freq, dur = 0.08, type = 'sine', gain = 0.05) {
-    if (!enabled) return;
+    if (!enabled || muted) return;
     const c = ensure();
     if (!c || c.state !== 'running') return;
     try {

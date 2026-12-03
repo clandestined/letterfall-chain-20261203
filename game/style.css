@@ -13,7 +13,17 @@ body {
   font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   min-height: 100vh;
 }
-#app { max-width: 1120px; margin: 0 auto; padding: 18px 24px 32px; }
+#app { max-width: 1120px; margin: 0 auto; padding: 18px 24px 32px; position: relative; z-index: 1; }
+
+/* Rain streaks drifting down the night sky behind the game. */
+#rain {
+  position: fixed; inset: 0; pointer-events: none; z-index: 0; overflow: hidden;
+  background-image:
+    repeating-linear-gradient(115deg, transparent 0 46px, rgba(94, 200, 229, .05) 46px 47px, transparent 47px 96px),
+    repeating-linear-gradient(115deg, transparent 0 70px, rgba(242, 183, 5, .04) 70px 71px, transparent 71px 140px);
+  animation: rainFall 9s linear infinite;
+}
+@keyframes rainFall { from { background-position: 0 -240px, 0 -240px; } to { background-position: 0 240px, 0 240px; } }
 
 /* In shot mode the page is a still frame: kill every transition and animation
    so the tray meter and tiles never get caught mid-flight in a screenshot. */
@@ -43,6 +53,17 @@ body.shot *, body.shot *::before, body.shot *::after {
 #trayFill { height: 100%; width: 0%; background: #3fae7a; transition: width .3s ease, background .3s ease; }
 #trayFill.mid { background: #f2b705; }
 #trayFill.full { background: #ff6b5e; }
+/* ---- fall bar: the countdown to the next letter raining in ---- */
+#fallBar { height: 4px; background: #0d1533; border-radius: 2px; margin: 5px 0 0; overflow: hidden; }
+#fallFill { height: 100%; width: 100%; background: #5ec8e5; transition: width .1s linear; }
+
+/* ---- how-to strip: the one-line rules, shown on the start screenshot ---- */
+#howtoStrip {
+  margin-top: 14px; background: #101a3d; border: 1px solid #2c3f6e; border-radius: 12px;
+  padding: 12px 18px; font-size: 15px; line-height: 1.5; color: #c6d0ea;
+}
+#howtoStrip[hidden] { display: none; }
+#howtoStrip strong { color: #f2b705; }
 
 /* ---- chain banner ---- */
 #chainBanner {
@@ -62,17 +83,24 @@ body.shot *, body.shot *::before, body.shot *::after {
 }
 #wordWrap { position: relative; }
 
-/* tray tiles: 12 raindrop slots in one row */
+/* tray tiles: 12 individual letter tiles in one row — each one its own
+   raindrop, tilted a touch, never a row of identical square cards */
 #tray { display: grid; grid-template-columns: repeat(12, 1fr); gap: 8px; }
 .tile {
   aspect-ratio: 1 / 1; border-radius: 12px 12px 12px 4px; border: 2px solid #3d5a99;
   background: linear-gradient(180deg, #22315e 0%, #16224a 100%); color: #eef1ff;
   display: flex; flex-direction: column; align-items: center; justify-content: center;
   cursor: pointer; user-select: none; position: relative;
-  box-shadow: 0 2px 0 rgba(0, 0, 0, .35), inset 0 1px 0 rgba(255, 255, 255, .12);
+  box-shadow: 0 4px 10px rgba(0, 0, 0, .45), inset 0 1px 0 rgba(255, 255, 255, .12);
   transition: transform .08s ease, opacity .15s ease;
 }
-.tile:hover { transform: translateY(-2px); border-color: #5ec8e5; }
+.tile:nth-child(3n) { transform: rotate(-1.2deg); }
+.tile:nth-child(4n) { transform: rotate(1.1deg); }
+.tile:nth-child(5n) { border-radius: 4px 12px 12px 12px; }
+.tile:hover { transform: translateY(-2px) rotate(0deg); border-color: #5ec8e5; }
+/* The chain letter glows amber, so the next word's start is easy to spot. */
+.tile.chain { border-color: #f2b705; box-shadow: 0 0 0 2px rgba(242, 183, 5, .55), 0 0 16px rgba(242, 183, 5, .35), 0 4px 10px rgba(0, 0, 0, .45); }
+.tile.chain .letter { color: #ffd94d; }
 .tile .letter { font-size: 30px; font-weight: 900; line-height: 1; text-shadow: 0 0 12px rgba(94, 200, 229, .45); }
 .tile .value {
   font-size: 10px; font-weight: 800; color: #231a02; background: #f2b705; border-radius: 999px;
@@ -94,7 +122,8 @@ body.shot *, body.shot *::before, body.shot *::after {
 }
 #currentWord.flash { box-shadow: 0 0 0 3px #f2b705, 0 0 24px rgba(242, 183, 5, .55); }
 #currentWord .placeholder { font-size: 16px; font-weight: 400; letter-spacing: 0; color: #6b7390; }
-#currentWord .wl { display: inline-block; }
+#currentWord .wl { display: inline-block; cursor: pointer; }
+#currentWord .wl:hover { color: #f2b705; }
 #wordPoints { margin-top: 8px; font-size: 15px; color: #f2b705; min-height: 20px; font-weight: 700; }
 #feedback { margin-top: 6px; min-height: 24px; font-size: 16px; font-weight: 600; }
 #feedback.good { color: #7be3a8; }
@@ -119,7 +148,7 @@ button.primary:hover { background: #ffc81f; }
 button:disabled { opacity: .45; cursor: default; }
 
 /* words found */
-#found { display: flex; flex-wrap: wrap; gap: 8px; min-height: 34px; }
+#found { display: flex; flex-wrap: wrap; gap: 8px; min-height: 34px; align-items: center; }
 #found .chip {
   display: inline-flex; align-items: center; gap: 5px;
   background: #16224a; border: 1px solid #2c3f6e; border-radius: 999px;
@@ -127,34 +156,45 @@ button:disabled { opacity: .45; cursor: default; }
 }
 #found .chip b { color: #f2b705; font-weight: 800; }
 #found .none { color: #8ea0c9; font-size: 14px; }
+/* The chain, drawn: each word's last letter is amber, and an arrow links it
+   to the next word — the twist is visible at a glance. */
+#found .link-letter, #endFound .link-letter { color: #f2b705; }
+#found .chain-arrow, #endFound .chain-arrow { color: #5ec8e5; font-weight: 900; font-size: 16px; }
 
-/* ---- overlays ---- */
+/* ---- overlays: dark night-rain panels, not white cards ---- */
 .overlay {
   position: fixed; inset: 0; background: rgba(4, 8, 24, .82);
   display: flex; align-items: center; justify-content: center; z-index: 10; padding: 24px;
 }
 .overlay[hidden] { display: none; }
 .panel {
-  background: #eef1ff; color: #0d1533; border-radius: 16px; max-width: 700px; width: 100%;
+  background: linear-gradient(180deg, #16224a 0%, #0d1533 100%); color: #eef1ff;
+  border: 1px solid #2c3f6e; border-radius: 16px; max-width: 700px; width: 100%;
   padding: 20px 26px; max-height: 86vh; overflow-y: auto;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, .6);
 }
 .panel h2 { margin: 0 0 8px; font-size: 28px; letter-spacing: -0.5px; }
-.panel h3 { margin: 16px 0 8px; font-size: 15px; text-transform: uppercase; letter-spacing: 1px; color: #5a6480; }
-.panel .lede { font-size: 16px; line-height: 1.5; margin: 0 0 12px; }
+.panel h3 { margin: 16px 0 8px; font-size: 15px; text-transform: uppercase; letter-spacing: 1px; color: #8ea0c9; }
+.panel .lede { font-size: 16px; line-height: 1.5; margin: 0 0 12px; color: #c6d0ea; }
 .rules { margin: 0 0 12px; padding-left: 22px; line-height: 1.5; font-size: 15px; }
 .rules li { margin-bottom: 6px; }
-.controls-note { font-size: 14px; line-height: 1.5; background: #dfe4f5; border-radius: 8px; padding: 9px 12px; margin: 0 0 4px; }
+.controls-note { font-size: 14px; line-height: 1.5; background: #0d1533; border: 1px solid #2c3f6e; border-radius: 8px; padding: 9px 12px; margin: 0 0 4px; color: #a9b6d8; }
 .panel .primary { margin-top: 10px; }
 .end-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin: 4px 0 6px; }
-.end-stats .stat { background: #dfe4f5; border-color: #c3cbe4; min-width: 0; }
-.end-stats .stat-label { color: #5a6480; }
-.end-stats .stat-value { color: #0d1533; }
+.end-stats .stat { background: #0d1533; border-color: #2c3f6e; min-width: 0; }
+.end-stats .stat-label { color: #8ea0c9; }
+.end-stats .stat-value { color: #eef1ff; }
 .end-stats .stat-value.nowrap { font-size: 19px; white-space: nowrap; }
-#endFound { display: flex; flex-wrap: wrap; gap: 8px; min-height: 34px; }
+.end-best { font-size: 15px; color: #a9b6d8; margin: 4px 0 0; }
+.end-best .new-best {
+  background: #f2b705; color: #231a02; border-radius: 999px; padding: 2px 10px;
+  font-size: 13px; font-weight: 800; margin-left: 6px;
+}
+#endFound { display: flex; flex-wrap: wrap; gap: 8px; min-height: 34px; align-items: center; }
 #endFound .chip {
   display: inline-flex; align-items: center; gap: 5px;
-  background: #dfe4f5; border-color: #c3cbe4; color: #0d1533;
+  background: #0d1533; border-color: #2c3f6e; color: #eef1ff;
   border-radius: 999px; padding: 6px 12px; font-size: 14px; font-weight: 700; white-space: nowrap;
 }
-#endFound .chip b { color: #8a6d00; }
-#endFound .none { color: #5a6480; font-size: 14px; }
+#endFound .chip b { color: #f2b705; }
+#endFound .none { color: #8ea0c9; font-size: 14px; }

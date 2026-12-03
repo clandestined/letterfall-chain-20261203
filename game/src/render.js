@@ -1,7 +1,7 @@
 // DOM rendering for Letterfall Chain. Every function reads the game state and
 // writes it into the page; none of them changes the state. main.js calls
 // renderAll after every move and every tick.
-import { TRAY_SIZE, currentWordBase, currentWordString, chainMultiplier } from './state.js';
+import { TRAY_SIZE, currentWordBase, currentWordString, chainMultiplier, fallInterval } from './state.js';
 import { letterValue } from './letters.js';
 
 /** All the page's live elements, by id. */
@@ -20,6 +20,11 @@ export function getElements() {
     currentWord: byId('currentWord'),
     wordPoints: byId('wordPoints'),
     feedback: byId('feedback'),
+    swapBtn: byId('swapBtn'),
+    muteBtn: byId('muteBtn'),
+    bestScore: byId('bestScore'),
+    fallFill: byId('fallFill'),
+    howtoStrip: byId('howtoStrip'),
     found: byId('found'),
     foundCount: byId('foundCount'),
     howto: byId('howto'),
@@ -31,6 +36,8 @@ export function getElements() {
     endWords: byId('endWords'),
     endChain: byId('endChain'),
     endBest: byId('endBest'),
+    endBestScore: byId('endBestScore'),
+    endNewBest: byId('endNewBest'),
     endFound: byId('endFound'),
   };
 }
@@ -48,6 +55,12 @@ function renderTray(state, els) {
   els.timer.classList.toggle('warn', state.timeLeft <= 10);
   // The telegraph: the letter that will rain in next, so the player can plan.
   if (els.nextLetter) els.nextLetter.textContent = state.nextLetter ?? '—';
+  // The countdown to the next drop: the bar shrinks as the next letter nears.
+  if (els.fallFill) {
+    const interval = fallInterval(state);
+    const pct = Math.max(0, Math.min(100, Math.round((state.fallIn / interval) * 100)));
+    els.fallFill.style.width = `${pct}%`;
+  }
 
   for (let slot = 0; slot < TRAY_SIZE; slot += 1) {
     const tile = state.tray[slot];
@@ -64,7 +77,9 @@ function renderTray(state, els) {
     }
     const fresh = !seenTiles.has(tile.id);
     seenTiles.add(tile.id);
-    el.className = `tile${tile.used ? ' used' : ''}${fresh ? ' fresh' : ''}`;
+    // The chain letter glows amber, so the eye finds the next word's start.
+    const isChain = state.chainLetter !== null && tile.letter.toLowerCase() === state.chainLetter;
+    el.className = `tile${tile.used ? ' used' : ''}${fresh ? ' fresh' : ''}${isChain ? ' chain' : ''}`;
     el.innerHTML = '';
     const letter = document.createElement('span');
     letter.className = 'letter';
@@ -89,10 +104,11 @@ function renderWord(state, els, dictionary) {
     els.wordPoints.textContent = '';
     return;
   }
-  for (const letter of word) {
+  for (let i = 0; i < word.length; i += 1) {
     const span = document.createElement('span');
     span.className = 'wl';
-    span.textContent = letter;
+    span.dataset.index = String(i);
+    span.textContent = word[i];
     els.currentWord.appendChild(span);
   }
   // The preview is honest: it only promises points for a word that would score.
@@ -100,6 +116,9 @@ function renderWord(state, els, dictionary) {
   els.wordPoints.style.color = '';
   if (word.length < 3) {
     els.wordPoints.textContent = `Needs ${3 - word.length} more letter${3 - word.length === 1 ? '' : 's'} (words need 3+)`;
+  } else if (state.playedWords.has(lower)) {
+    els.wordPoints.textContent = `"${word}" is already played this round — find a new word.`;
+    els.wordPoints.style.color = '#ff8a7e';
   } else if (state.chainLetter && lower[0] !== state.chainLetter) {
     els.wordPoints.textContent = `Must start with ${state.chainLetter.toUpperCase()} — that is the chain rule.`;
     els.wordPoints.style.color = '#ff8a7e';
@@ -129,26 +148,51 @@ function renderChain(state, els) {
   }
 }
 
+/** One word chip: the word in capitals, its last letter in amber (that letter
+ * is the link to the next word), and its points. */
+function appendWordChip(container, word, points) {
+  const chip = document.createElement('span');
+  chip.className = 'chip';
+  const upper = word.toUpperCase();
+  for (let i = 0; i < upper.length; i += 1) {
+    const letter = document.createElement('span');
+    if (i === upper.length - 1) letter.className = 'link-letter';
+    letter.textContent = upper[i];
+    chip.appendChild(letter);
+  }
+  chip.appendChild(document.createTextNode(' '));
+  const pts = document.createElement('b');
+  pts.textContent = `+${points}`;
+  chip.appendChild(pts);
+  container.appendChild(chip);
+}
+
+/** A word list joined by chain arrows, so the chain twist is visible. */
+function renderWordList(container, wordsFound) {
+  container.innerHTML = '';
+  wordsFound.forEach((found, i) => {
+    if (i > 0) {
+      const arrow = document.createElement('span');
+      arrow.className = 'chain-arrow';
+      arrow.textContent = '→';
+      container.appendChild(arrow);
+    }
+    appendWordChip(container, found.word, found.points);
+  });
+}
+
 /** Draw the words found so far. */
 function renderFound(state, els) {
   els.foundCount.textContent = String(state.wordsFound.length);
-  els.found.innerHTML = '';
   if (state.wordsFound.length === 0) {
+    els.found.innerHTML = '';
     const none = document.createElement('span');
     none.className = 'none';
     none.textContent = 'No words yet — play your first word to start the chain.';
     els.found.appendChild(none);
     return;
   }
-  for (const found of state.wordsFound) {
-    const chip = document.createElement('span');
-    chip.className = 'chip';
-    chip.textContent = `${found.word.toUpperCase()} `;
-    const points = document.createElement('b');
-    points.textContent = `+${found.points}`;
-    chip.appendChild(points);
-    els.found.appendChild(chip);
-  }
+  renderWordList(els.found, state.wordsFound);
 }
 
 /** Draw every live part of the screen from the state. */
@@ -156,6 +200,10 @@ export function renderAll(state, els, dictionary) {
   els.score.textContent = String(state.score);
   els.chainMult.textContent = `×${Math.min(state.chainCount + 1, 5)}`;
   els.timer.textContent = String(Math.ceil(state.timeLeft));
+  if (els.bestScore) els.bestScore.textContent = String(state.best);
+  // Swap is only meaningful once a chain exists; before the first word it
+  // would do nothing, so keep it disabled instead of a dead button.
+  if (els.swapBtn) els.swapBtn.disabled = state.chainLetter === null || state.over;
   renderChain(state, els);
   renderTray(state, els);
   renderWord(state, els, dictionary);
@@ -175,21 +223,15 @@ export function renderEnd(state, els) {
   els.endWords.textContent = String(state.wordsFound.length);
   els.endChain.textContent = String(state.longestChain);
   els.endBest.textContent = state.bestWord ? `${state.bestWord.word.toUpperCase()} (+${state.bestWord.points})` : '—';
-  els.endFound.innerHTML = '';
+  if (els.endBestScore) els.endBestScore.textContent = String(Math.max(state.best, state.score));
+  if (els.endNewBest) els.endNewBest.hidden = !state.newBest;
   if (state.wordsFound.length === 0) {
+    els.endFound.innerHTML = '';
     const none = document.createElement('span');
     none.className = 'none';
     none.textContent = 'No words played this round.';
     els.endFound.appendChild(none);
     return;
   }
-  for (const found of state.wordsFound) {
-    const chip = document.createElement('span');
-    chip.className = 'chip';
-    chip.textContent = `${found.word.toUpperCase()} `;
-    const points = document.createElement('b');
-    points.textContent = `+${found.points}`;
-    chip.appendChild(points);
-    els.endFound.appendChild(chip);
-  }
+  renderWordList(els.endFound, state.wordsFound);
 }

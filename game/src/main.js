@@ -11,6 +11,7 @@ import {
   createGame,
   removeLast,
   removeTileFromWord,
+  removeWordLetterAt,
   resetGame,
   submitWord,
   swapChainLetter,
@@ -21,112 +22,13 @@ import { gameForShot, stageShot } from './shots.js';
 import { sfx } from './audio.js';
 import { floatPoints, flashWord } from './fx.js';
 
-/** Core words used only when words.txt cannot load. All are lowercase. */
+/** Core words used only when words.txt cannot load (e.g. the page opened from
+ * file://). A tiny list — the full dictionary is the words.txt asset. */
 const FALLBACK_WORDS = [
-  'able', 'act', 'age', 'ago', 'aid', 'aim', 'air', 'ale', 'all', 'and', 'ant', 'ape', 'apt', 'arc', 'are',
-  'arm', 'art', 'ash', 'ask', 'ate', 'bad', 'bag', 'bar', 'bat', 'bay', 'bed', 'bee', 'beg', 'bet', 'bid',
-  'big', 'bin', 'bit', 'bow', 'box', 'boy', 'bud', 'bug', 'bun', 'bus', 'but', 'buy', 'cab', 'can', 'cap',
-  'car', 'cat', 'chain', 'chat', 'chip', 'clay', 'club', 'coal', 'coat', 'code', 'coin', 'cold', 'come',
-  'cook', 'cool', 'cope', 'copy', 'cord', 'core', 'corn', 'cost', 'cow', 'cry', 'cup', 'cut', 'dam', 'day',
-  'den', 'dew', 'die', 'dig', 'dim', 'dip', 'dog', 'dot', 'dry', 'duck', 'due', 'ear', 'eat', 'egg', 'elf',
-  'elm', 'end', 'era', 'eye', 'fan', 'far', 'fat', 'fear', 'fed', 'fee', 'few', 'fig', 'fin', 'fir', 'fish',
-  'fit', 'fix', 'flag', 'flat', 'flea', 'flee', 'flip', 'flow', 'fly', 'fog', 'fold', 'folk', 'food', 'fool',
-  'foot', 'for', 'fox', 'free', 'frog', 'from', 'fuel', 'fun', 'fur', 'gain', 'game', 'gap', 'gas', 'gate',
-  'gave', 'gem', 'get', 'gift', 'girl', 'give', 'glad', 'glass', 'glee', 'glow', 'glue', 'go', 'goal', 'goat',
-  'gold', 'golf', 'gone', 'good', 'got', 'grab', 'gram', 'grand', 'grape', 'grass', 'gray', 'great', 'green',
-  'grew', 'grid', 'grin', 'grip', 'grit', 'grow', 'guard', 'guess', 'guest', 'guide', 'gulf', 'gum', 'gun',
-  'gut', 'guy', 'gym', 'hair', 'half', 'hall', 'ham', 'hand', 'hang', 'hard', 'harm', 'hat', 'hate', 'have',
-  'hay', 'head', 'heal', 'hear', 'heart', 'heat', 'held', 'hell', 'help', 'hen', 'her', 'here', 'hero',
-  'hey', 'hid', 'hide', 'high', 'hill', 'him', 'hint', 'hip', 'hire', 'his', 'hit', 'hog', 'hold', 'hole',
-  'holy', 'home', 'honest', 'honey', 'hood', 'hook', 'hope', 'horn', 'horse', 'host', 'hot', 'hour', 'house',
-  'how', 'hub', 'hug', 'huge', 'hum', 'hunt', 'hurt', 'hut', 'ice', 'icon', 'idea', 'idle', 'ill', 'ink',
-  'inn', 'ion', 'iron', 'jam', 'jar', 'jaw', 'jay', 'jet', 'job', 'jog', 'joy', 'jug', 'jump', 'just',
-  'keen', 'keep', 'key', 'kid', 'kill', 'kind', 'king', 'kiss', 'kit', 'knee', 'knew', 'knit', 'knot',
-  'know', 'lab', 'lad', 'lady', 'lake', 'lamp', 'land', 'lane', 'lap', 'late', 'law', 'lay', 'lead',
-  'leaf', 'lean', 'leap', 'learn', 'led', 'lee', 'left', 'leg', 'lend', 'lens', 'less', 'let', 'lid', 'lie',
-  'life', 'lift', 'light', 'like', 'limb', 'lime', 'line', 'link', 'lion', 'lip', 'list', 'lit', 'live',
-  'load', 'loan', 'lock', 'log', 'lone', 'long', 'look', 'lord', 'lose', 'loss', 'lost', 'lot', 'loud',
-  'love', 'low', 'luck', 'lug', 'lung', 'mad', 'made', 'mail', 'main', 'make', 'male', 'mall', 'man', 'map',
-  'march', 'mark', 'mart', 'mask', 'mass', 'mat', 'mate', 'math', 'may', 'meal', 'mean', 'meat', 'meet',
-  'melt', 'men', 'mend', 'menu', 'mere', 'mess', 'met', 'mice', 'mid', 'might', 'mild', 'mile', 'milk',
-  'mill', 'mind', 'mine', 'mint', 'miss', 'mist', 'mix', 'mode', 'mom', 'month', 'mood', 'moon', 'more',
-  'morn', 'most', 'mother', 'motion', 'motor', 'mount', 'mouse', 'mouth', 'move', 'movie', 'much', 'mud',
-  'mug', 'mule', 'muse', 'music', 'must', 'myth', 'nail', 'name', 'nap', 'narrow', 'nation', 'native',
-  'nature', 'navy', 'near', 'neat', 'neck', 'need', 'neighbor', 'neither', 'nerve', 'nest', 'net', 'never',
-  'new', 'news', 'next', 'nice', 'nick', 'night', 'nine', 'noble', 'nod', 'noise', 'none', 'noon', 'nor',
-  'norm', 'north', 'nose', 'note', 'notice', 'notion', 'novel', 'now', 'nude', 'number', 'nun', 'nurse',
-  'nut', 'oak', 'oar', 'oath', 'obey', 'object', 'ocean', 'odd', 'offer', 'office', 'often', 'oil', 'old',
-  'once', 'one', 'only', 'onto', 'open', 'opera', 'opinion', 'oppose', 'opt', 'oral', 'orange', 'orbit',
-  'order', 'organ', 'origin', 'other', 'ought', 'our', 'out', 'outer', 'output', 'oven', 'over', 'owe',
-  'owl', 'own', 'ox', 'pace', 'pack', 'page', 'paid', 'pain', 'paint', 'pair', 'pal', 'pale', 'pan',
-  'panel', 'panic', 'paper', 'par', 'park', 'part', 'party', 'pass', 'past', 'path', 'pat', 'pay', 'peace',
-  'peak', 'pear', 'pen', 'pence', 'pencil', 'people', 'perfect', 'perform', 'perhaps', 'period', 'permit',
-  'person', 'pet', 'phone', 'photo', 'phrase', 'pick', 'picture', 'piece', 'pig', 'pile', 'pilot', 'pin',
-  'pink', 'pint', 'pipe', 'pit', 'pitch', 'pity', 'place', 'plain', 'plan', 'plane', 'plant', 'plate',
-  'play', 'plea', 'please', 'pledge', 'plenty', 'plot', 'plug', 'plum', 'plus', 'pocket', 'poem', 'poet',
-  'point', 'pole', 'police', 'policy', 'polish', 'pond', 'pool', 'poor', 'pop', 'port', 'pose', 'post',
-  'pot', 'pound', 'pour', 'powder', 'power', 'praise', 'pray', 'press', 'pretty', 'price', 'pride',
-  'priest', 'prime', 'print', 'prior', 'prison', 'prize', 'probable', 'problem', 'proceed', 'process',
-  'produce', 'product', 'profile', 'profit', 'program', 'project', 'promise', 'prompt', 'proof', 'proper',
-  'propose', 'proud', 'prove', 'public', 'pull', 'pulse', 'pump', 'pupil', 'pure', 'purpose', 'purse',
-  'push', 'put', 'puzzle', 'queen', 'quest', 'quick', 'quiet', 'quit', 'quite', 'quiz', 'quote', 'race',
-  'rack', 'radio', 'rail', 'rain', 'raise', 'rally', 'ran', 'random', 'range', 'rank', 'rapid', 'rare',
-  'rat', 'rate', 'rather', 'raw', 'ray', 'reach', 'react', 'read', 'ready', 'real', 'realm', 'rear',
-  'reason', 'rebel', 'recall', 'recent', 'reckon', 'record', 'red', 'reduce', 'refer', 'reflect', 'reform',
-  'refuse', 'regard', 'region', 'regret', 'regular', 'reign', 'reject', 'relate', 'relax', 'release',
-  'relief', 'rely', 'remain', 'remark', 'remedy', 'remind', 'remote', 'remove', 'rent', 'repair', 'repeat',
-  'replace', 'reply', 'report', 'represent', 'require', 'rescue', 'research', 'reserve', 'reside',
-  'resist', 'resolve', 'resort', 'respect', 'respond', 'rest', 'result', 'retain', 'retire', 'return',
-  'reveal', 'revenue', 'review', 'reward', 'rice', 'rich', 'ride', 'right', 'rigid', 'ring', 'ripe',
-  'rise', 'risk', 'river', 'road', 'roar', 'roast', 'rock', 'rod', 'role', 'roll', 'roof', 'room', 'root',
-  'rope', 'rose', 'rough', 'round', 'route', 'row', 'royal', 'rub', 'rude', 'rug', 'rule', 'rumor', 'run',
-  'rural', 'rush', 'rust', 'sad', 'safe', 'sail', 'saint', 'salad', 'sale', 'salt', 'same', 'sand', 'sat',
-  'save', 'say', 'scale', 'scan', 'scar', 'scene', 'scent', 'school', 'science', 'scope', 'score', 'sea',
-  'seal', 'search', 'season', 'seat', 'second', 'secret', 'section', 'secure', 'see', 'seed', 'seek',
-  'seem', 'seen', 'seize', 'select', 'self', 'sell', 'send', 'sense', 'sent', 'series', 'serious', 'serve',
-  'set', 'settle', 'seven', 'shade', 'shake', 'shall', 'shame', 'shape', 'share', 'sharp', 'sheep',
-  'sheet', 'shelf', 'shell', 'shelter', 'shield', 'shift', 'shine', 'ship', 'shirt', 'shock', 'shoe',
-  'shoot', 'shop', 'shore', 'short', 'shot', 'should', 'shout', 'show', 'shut', 'sick', 'side', 'sight',
-  'sign', 'signal', 'silent', 'silk', 'silly', 'silver', 'similar', 'simple', 'since', 'sing', 'single',
-  'sink', 'sir', 'sister', 'sit', 'site', 'six', 'size', 'skill', 'skin', 'skirt', 'sky', 'sleep',
-  'slice', 'slide', 'slight', 'slim', 'slip', 'slope', 'slow', 'small', 'smart', 'smell', 'smile', 'smoke',
-  'smooth', 'snake', 'snap', 'snow', 'soap', 'soccer', 'social', 'sock', 'soft', 'soil', 'solar', 'sold',
-  'sole', 'solid', 'solve', 'some', 'son', 'song', 'soon', 'sore', 'sort', 'soul', 'sound', 'soup',
-  'source', 'south', 'space', 'spare', 'spark', 'speak', 'special', 'speed', 'spell', 'spend', 'sphere',
-  'spill', 'spin', 'spirit', 'spite', 'split', 'spoke', 'sport', 'spot', 'spray', 'spread', 'spring',
-  'square', 'squeeze', 'stable', 'staff', 'stage', 'stain', 'stair', 'stake', 'stand', 'star', 'stare',
-  'start', 'state', 'station', 'stay', 'steady', 'steak', 'steal', 'steam', 'steel', 'steep', 'steer',
-  'stem', 'step', 'stick', 'still', 'sting', 'stir', 'stock', 'stomach', 'stone', 'stood', 'stop', 'store',
-  'storm', 'story', 'stove', 'straight', 'strange', 'straw', 'stream', 'street', 'stress', 'stretch',
-  'strict', 'strike', 'string', 'strip', 'stroke', 'strong', 'struggle', 'student', 'studio', 'study',
-  'stuff', 'stupid', 'style', 'subject', 'submit', 'such', 'sudden', 'suffer', 'sugar', 'suggest', 'suit',
-  'summer', 'sun', 'super', 'supply', 'support', 'suppose', 'sure', 'surface', 'surprise', 'surround',
-  'survey', 'survive', 'suspect', 'swear', 'sweat', 'sweep', 'sweet', 'swim', 'swing', 'switch', 'symbol',
-  'system', 'table', 'tackle', 'tail', 'take', 'tale', 'talk', 'tall', 'tank', 'tap', 'tape', 'target',
-  'task', 'taste', 'tax', 'tea', 'teach', 'team', 'tear', 'tech', 'tell', 'temper', 'temple', 'tend',
-  'ten', 'tense', 'tent', 'term', 'terrible', 'test', 'text', 'than', 'thank', 'that', 'their', 'them',
-  'theme', 'then', 'there', 'these', 'they', 'thick', 'thin', 'thing', 'think', 'third', 'this',
-  'thorough', 'those', 'though', 'thought', 'thousand', 'threat', 'three', 'throat', 'through', 'throw',
-  'thumb', 'thus', 'ticket', 'tide', 'tie', 'tight', 'tile', 'till', 'time', 'tin', 'tiny', 'tip', 'tire',
-  'title', 'toast', 'today', 'toe', 'together', 'toilet', 'told', 'tomato', 'tomorrow', 'ton', 'tone',
-  'tongue', 'tonight', 'took', 'tool', 'tooth', 'top', 'topic', 'total', 'touch', 'tough', 'tour',
-  'toward', 'towel', 'tower', 'town', 'toy', 'trace', 'track', 'trade', 'trail', 'train', 'trap',
-  'travel', 'tray', 'treat', 'tree', 'trend', 'trial', 'tribe', 'trick', 'tried', 'trip', 'troop',
-  'trouble', 'truck', 'true', 'trust', 'truth', 'try', 'tube', 'tune', 'turn', 'twice', 'twin', 'two',
-  'type', 'typical', 'ugly', 'ultimate', 'unable', 'uncle', 'under', 'union', 'unit', 'unite', 'universe',
-  'unless', 'until', 'upon', 'upper', 'upset', 'urban', 'urge', 'use', 'used', 'useful', 'usual',
-  'vacation', 'vain', 'valid', 'valley', 'value', 'van', 'various', 'vary', 'vast', 'vegetable', 'vehicle',
-  'verb', 'very', 'vessel', 'veteran', 'victim', 'victory', 'video', 'view', 'village', 'violence',
-  'violent', 'virtual', 'virtue', 'virus', 'visible', 'vision', 'visit', 'visual', 'vital', 'vivid',
-  'voice', 'volume', 'vote', 'wage', 'wait', 'wake', 'walk', 'wall', 'want', 'war', 'warm', 'warn', 'wash',
-  'waste', 'watch', 'water', 'wave', 'way', 'weak', 'wealth', 'weapon', 'wear', 'weather', 'web', 'wed',
-  'week', 'weekend', 'weigh', 'weird', 'welcome', 'well', 'west', 'wet', 'what', 'whatever', 'wheat',
-  'wheel', 'when', 'where', 'whether', 'which', 'while', 'whisper', 'white', 'who', 'whole', 'whom',
-  'whose', 'why', 'wide', 'wife', 'wild', 'will', 'win', 'wind', 'window', 'wine', 'wing', 'winner',
-  'winter', 'wipe', 'wire', 'wise', 'wish', 'with', 'within', 'without', 'witness', 'wolf', 'woman',
-  'wonder', 'wood', 'wooden', 'word', 'work', 'worker', 'world', 'worry', 'worth', 'would', 'wound',
-  'wrap', 'write', 'writer', 'wrong', 'yard', 'year', 'yellow', 'yes', 'yet', 'yield', 'young', 'your',
-  'youth', 'zero', 'zone', 'zoo',
+  'storm', 'mist', 'train', 'night', 'tiger', 'chain', 'rain', 'word', 'play',
+  'game', 'tile', 'tray', 'time', 'star', 'moon', 'wind', 'fire', 'gold',
+  'king', 'queen', 'stone', 'river', 'light', 'heart', 'dream',
+  'brave', 'quick', 'happy', 'green', 'water', 'music',
 ];
 
 /** Load the word list: words.txt first, the built-in core list when it fails. */
@@ -160,10 +62,29 @@ const seed = Number(params.get('seed') ?? 1) || 1;
 if (shot) document.body.classList.add('shot');
 
 const els = getElements();
-let state = shot ? gameForShot(seed) : createGame(seed);
+let state = shot ? gameForShot(seed, DICTIONARY) : createGame(seed, null, DICTIONARY);
 let timerId = null;
 /** True once a round has started and not yet ended (for the how-to pause). */
 let roundActive = false;
+
+/** Personal best score, kept across rounds in local storage (guarded: a
+ * sandboxed or private page may refuse storage, and the game must not care). */
+const BEST_KEY = 'letterfall-chain-best';
+function loadBest() {
+  try {
+    return Number(window.localStorage.getItem(BEST_KEY)) || 0;
+  } catch {
+    return 0;
+  }
+}
+function saveBest(value) {
+  try {
+    window.localStorage.setItem(BEST_KEY, String(value));
+  } catch {
+    // Storage is a nicety; the game plays on without it.
+  }
+}
+if (!shot) state.best = loadBest();
 
 /** Stop the live clocks (used for staged screenshots, the end screen, and the how-to pause). */
 function stopClocks() {
@@ -185,6 +106,12 @@ function startClocks() {
     if (state.over) {
       stopClocks();
       roundActive = false;
+      // Personal best: a new high score is saved and flagged for the end screen.
+      if (state.score > state.best) {
+        state.best = state.score;
+        state.newBest = true;
+        saveBest(state.best);
+      }
       renderEnd(state, els);
       els.endScreen.hidden = false;
     }
@@ -193,10 +120,12 @@ function startClocks() {
 
 /** Begin a fresh round from the how-to screen or the end screen. */
 function startRound() {
-  resetGame(state);
+  resetGame(state, DICTIONARY);
+  state.newBest = false;
   roundActive = true;
   els.howto.hidden = true;
   els.endScreen.hidden = true;
+  if (els.howtoStrip) els.howtoStrip.hidden = true;
   showFeedback(els, 'Round started — letters are raining in. Play your first word!', 'info');
   renderAll(state, els, DICTIONARY);
   startClocks();
@@ -217,6 +146,19 @@ function submit() {
   renderAll(state, els, DICTIONARY);
 }
 
+/** Swap the chain letter (button and Tab share this). */
+function doSwap() {
+  if (state.over) return;
+  const letter = swapChainLetter(state, DICTIONARY);
+  if (letter) {
+    sfx.swap();
+    showFeedback(els, `Chain swapped to ${letter.toUpperCase()} — multiplier reset to ×1.`, 'info');
+  } else {
+    showFeedback(els, 'No other chain letter in the tray — play a word first.', 'bad');
+  }
+  renderAll(state, els, DICTIONARY);
+}
+
 /** Wire a button by id. */
 function on(id, event, fn) {
   const el = document.getElementById(id);
@@ -230,14 +172,12 @@ on('clearBtn', 'click', () => {
 });
 on('swapBtn', 'click', () => {
   if (state.over) return;
-  const letter = swapChainLetter(state, DICTIONARY);
-  if (letter) {
-    sfx.swap();
-    showFeedback(els, `Chain swapped to ${letter.toUpperCase()} — multiplier reset to ×1.`, 'info');
-  } else {
-    showFeedback(els, 'Nothing to swap to — the tray is empty.', 'bad');
-  }
-  renderAll(state, els, DICTIONARY);
+  doSwap();
+});
+on('muteBtn', 'click', () => {
+  const muted = sfx.toggleMute();
+  if (els.muteBtn) els.muteBtn.textContent = muted ? 'Unmute' : 'Mute';
+  showFeedback(els, muted ? 'Sound off.' : 'Sound on.', 'info');
 });
 // How to play mid-round pauses the clocks; Resume picks them back up.
 on('howtoBtn', 'click', () => {
@@ -271,8 +211,17 @@ els.tray.addEventListener('click', (event) => {
   renderAll(state, els, DICTIONARY);
 });
 
+// Click a letter in the word being built to release it back into the tray.
+els.currentWord.addEventListener('click', (event) => {
+  const letter = event.target.closest('.wl');
+  if (!letter || state.over) return;
+  if (removeWordLetterAt(state, Number(letter.dataset.index))) {
+    renderAll(state, els, DICTIONARY);
+  }
+});
+
 // Keyboard: type a letter to add it, Backspace to take one back,
-// Enter to submit, Escape to clear the word.
+// Enter to submit, Tab to swap the chain letter, Escape to clear the word.
 window.addEventListener('keydown', (event) => {
   if (!els.howto.hidden || !els.endScreen.hidden || state.over) return;
   sfx.unlock();
@@ -288,6 +237,9 @@ window.addEventListener('keydown', (event) => {
   } else if (key === 'Enter') {
     submit();
     event.preventDefault();
+  } else if (key === 'Tab') {
+    doSwap();
+    event.preventDefault();
   } else if (key === 'Escape') {
     clearWord(state);
     renderAll(state, els, DICTIONARY);
@@ -302,7 +254,10 @@ if (shot) {
   renderAll(state, els, DICTIONARY);
   if (staged.feedback) showFeedback(els, staged.feedback, staged.kind);
   if (staged.screen === 'howto') {
-    els.howto.hidden = false;
+    // The start shot is a gameplay hero frame: the board with the first word
+    // in progress and a compact how-to strip under it — not the modal, which
+    // would hide two thirds of the game.
+    if (els.howtoStrip) els.howtoStrip.hidden = false;
   } else if (staged.screen === 'end') {
     renderEnd(state, els);
     els.endScreen.hidden = false;

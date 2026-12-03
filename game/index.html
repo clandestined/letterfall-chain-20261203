@@ -7,6 +7,7 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
+<div id="rain" aria-hidden="true"></div>
 <div id="app">
   <header id="hud">
     <div class="hud-title">
@@ -18,16 +19,22 @@
       <div class="stat"><span class="stat-label">Chain</span><span id="chainMult" class="stat-value">&times;1</span></div>
       <div class="stat"><span class="stat-label">Time</span><span id="timer" class="stat-value">90</span></div>
       <div class="stat"><span class="stat-label">Tray</span><span id="trayCount" class="stat-value">0/12</span></div>
-      <div class="stat next-stat"><span class="stat-label">Next falls</span><span id="nextLetter" class="stat-value next-letter">&mdash;</span></div>
+      <div class="stat"><span class="stat-label">Best</span><span id="bestScore" class="stat-value">0</span></div>
+      <div class="stat next-stat"><span class="stat-label">Next &rarr;</span><span id="nextLetter" class="stat-value next-letter">&mdash;</span></div>
     </div>
   </header>
 
   <div id="trayMeter" aria-hidden="true"><div id="trayFill"></div></div>
+  <div id="fallBar" aria-hidden="true"><div id="fallFill"></div></div>
 
   <div id="chainBanner">
     <span class="chain-label">Next word must start with</span>
     <span id="chainLetter" class="chain-letter">any letter</span>
     <span id="chainHint" class="chain-hint">First word: any letter goes.</span>
+  </div>
+
+  <div id="howtoStrip" hidden>
+    <strong>How to play:</strong> build a word from the tray &middot; its <em>last</em> letter is the next word's <em>first</em> letter &middot; a full tray ends the round &middot; chain words to multiply up to &times;5
   </div>
 
   <main id="board">
@@ -44,7 +51,8 @@
       <div id="controls">
         <button id="submitBtn" type="button">Submit word (Enter)</button>
         <button id="clearBtn" type="button">Clear (Esc)</button>
-        <button id="swapBtn" type="button">Swap chain letter</button>
+        <button id="swapBtn" type="button">Swap chain letter (Tab)</button>
+        <button id="muteBtn" type="button">Mute</button>
         <button id="howtoBtn" type="button">How to play</button>
         <button id="newBtn" type="button">New round</button>
       </div>
@@ -73,7 +81,8 @@
         but resets your multiplier to &times;1.</li>
       </ol>
       <p class="controls-note"><strong>Controls:</strong> click or type to add a letter &middot;
-      Backspace removes one &middot; Enter submits &middot; Esc clears.</p>
+      click a letter in your word to release it &middot; Backspace removes one &middot;
+      Enter submits &middot; Tab swaps the chain letter &middot; Esc clears.</p>
       <button id="startBtn" type="button" class="primary">Start the round</button>
       <button id="resumeBtn" type="button" class="primary" hidden>Resume</button>
     </div>
@@ -89,6 +98,7 @@
         <div class="stat"><span class="stat-label">Longest chain</span><span id="endChain" class="stat-value">0</span></div>
         <div class="stat"><span class="stat-label">Best word</span><span id="endBest" class="stat-value nowrap">&mdash;</span></div>
       </div>
+      <p class="end-best">Personal best: <span id="endBestScore">0</span> <span id="endNewBest" class="new-best" hidden>New best!</span></p>
       <h3>Your words</h3>
       <div id="endFound"></div>
       <button id="againBtn" type="button" class="primary">Play again</button>
