@@ -25,11 +25,15 @@ letter + filling tray) are the whole game.
   takes the last letter back. A word needs at least 3 letters.
 - **The chain.** The last letter of the word you just played is the first letter
   your next word must start with.
-- **The tray is the clock.** A letter rains in every 2.5 seconds. If all 12 slots
-  fill, the round ends. Playing a word clears its letters. You also have 90 seconds.
+- **The tray is the clock.** A letter rains in every 2.5 seconds, faster as the tray
+  fills (2s past 7 letters, 1.5s past 10). If all 12 slots fill, the round ends.
+  Playing a word clears its letters. You also have 90 seconds. The HUD shows the
+  next letter that is about to fall, so you can plan ahead.
 - **Scoring.** Points are the letters' values plus a length bonus, times your chain
-  multiplier (consecutive good words raise it: ×1, ×2, ×3 … up to ×5). Rare
-  letters (J, Q, X, Z) are worth the most.
+  multiplier (consecutive good words raise it: ×1, ×2, ×3 … up to ×5). The values
+  are the game's own chain-tuned scale (1/2/3/4/6): chain-friendly letters are
+  cheap, J, Q, X and Z are worth the most. Words come from a 23,149-word list
+  (`game/data/words.txt`), and a word can only be played once per round.
 
 ## Play it
 
@@ -44,8 +48,11 @@ http://localhost:8080). Keyboard and mouse.
 - `game/src/main.js` — bootstrap, input, and the game loop.
 - `game/src/state.js` — game state and rules (tray, chain, scoring, timers).
 - `game/src/render.js` — DOM rendering.
-- `game/src/shots.js` — screenshot scenes (`?shot=start|play|end`).
+- `game/src/shots.js` — screenshot scenes (`?shot=start|play|chain|end`).
 - `game/src/letters.js` — letter values and the falling-letter bag.
-- `game/src/words.json` — the word list (1,779 common English words, 3–8 letters).
+- `game/src/audio.js` — WebAudio blips (no audio files).
+- `game/src/fx.js` — floating score popups and the word-box flash.
+- `game/data/words.txt` — the word list (23,149 common English words, 3–8 letters),
+  loaded as a plain-text asset so it costs no source bytes.
 - `main.ts` — hands the game in (copies `game/` + `screenshots/`, writes `dossier.json`).
-- `screenshots/` — 3 screenshots: how-to-play, a round in progress, the end of a round.
+- `screenshots/` — 4 screenshots: how-to-play, a round in progress, a high chain, the end of a round.

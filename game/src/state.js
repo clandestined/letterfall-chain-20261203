@@ -6,7 +6,7 @@ import { drawLetter, letterValue } from './letters.js';
 
 /** Letters the tray holds. */
 export const TRAY_SIZE = 12;
-/** Seconds between one falling letter and the next. */
+/** Seconds between one falling letter and the next, when the tray is calm. */
 export const FALL_INTERVAL = 2.5;
 /** Seconds a round lasts at most. */
 export const ROUND_SECONDS = 90;
@@ -29,15 +29,19 @@ export function mulberry32(seed) {
   };
 }
 
-/** A fresh game. `seed` drives the falling letters (and the autopilot). */
-export function createGame(seed = 1) {
-  const random = mulberry32(seed);
+/** A fresh game. `seed` drives the falling letters (and the autopilot); pass a
+ * `random` function to keep an existing stream going instead of reseeding. */
+export function createGame(seed = 1, random = null) {
+  const rng = random ?? mulberry32(seed);
   const state = {
     tray: Array(TRAY_SIZE).fill(null),
     current: [],
     score: 0,
     chainCount: 0,
     chainLetter: null,
+    lastWord: null,
+    chainSwapped: false,
+    playedWords: new Set(),
     longestChain: 0,
     wordsFound: [],
     bestWord: null,
@@ -45,10 +49,14 @@ export function createGame(seed = 1) {
     fallIn: FALL_INTERVAL,
     over: false,
     overReason: '',
-    random,
+    random: rng,
+    nextLetter: null,
     nextTileId: 1,
   };
-  // Open with a few letters already in the tray so the first move is possible.
+  // The telegraph: the next letter is drawn up front, so the screen can show
+  // what is about to fall. Open with a few letters already in the tray so the
+  // first move is possible.
+  state.nextLetter = drawLetter(state.random);
   for (let i = 0; i < 5; i += 1) dropLetter(state, true);
   return state;
 }
@@ -72,14 +80,25 @@ export function chainMultiplier(state) {
   return Math.min(state.chainCount + 1, MAX_CHAIN_MULT);
 }
 
+/** Seconds between falling letters: the rain quickens as the tray fills, so
+ * the danger is visible and the pace rises with it. */
+export function fallInterval(state) {
+  const filled = state.tray.filter((t) => t !== null).length;
+  if (filled >= 10) return 1.5;
+  if (filled >= 7) return 2.0;
+  return FALL_INTERVAL;
+}
+
 /** First empty tray slot, or -1 when the tray is full. */
 function firstEmptySlot(state) {
   return state.tray.findIndex((slot) => slot === null);
 }
 
 /**
- * Rain one letter into a random empty slot. `quiet` skips the tray-full ending
- * (used only while opening a fresh game). Returns the slot, or -1 when full.
+ * Rain one letter into a random empty slot. The letter that falls is the one
+ * the telegraph showed; a new one is drawn right after, so the screen always
+ * knows what comes next. `quiet` skips the tray-full ending (used only while
+ * opening a fresh game). Returns the slot, or -1 when full.
  */
 export function dropLetter(state, quiet = false) {
   const empties = [];
@@ -92,8 +111,10 @@ export function dropLetter(state, quiet = false) {
     return -1;
   }
   const slot = empties[Math.floor(state.random() * empties.length)];
-  state.tray[slot] = { letter: drawLetter(state.random), id: state.nextTileId, used: false };
+  const letter = state.nextLetter ?? drawLetter(state.random);
+  state.tray[slot] = { letter, id: state.nextTileId, used: false };
   state.nextTileId += 1;
+  state.nextLetter = drawLetter(state.random);
   return slot;
 }
 
@@ -106,11 +127,13 @@ export function addTile(state, slot) {
   return true;
 }
 
-/** Add the first unused tile holding `letter` (keyboard play). */
+/** Add the first unused tile holding `letter` (keyboard play). Case-insensitive:
+ * the tray holds capitals, so a lowercase key still finds its tile. */
 export function addLetterKey(state, letter) {
+  const upper = letter.toUpperCase();
   for (let slot = 0; slot < TRAY_SIZE; slot += 1) {
     const tile = state.tray[slot];
-    if (tile && !tile.used && tile.letter === letter) return addTile(state, slot);
+    if (tile && !tile.used && tile.letter === upper) return addTile(state, slot);
   }
   return false;
 }
@@ -143,6 +166,12 @@ export function clearWord(state) {
   state.current = [];
 }
 
+/** True when the dictionary holds at least one word starting with `letter`. */
+function hasStarterWord(dictionary, letter) {
+  for (const word of dictionary) if (word[0] === letter) return true;
+  return false;
+}
+
 /**
  * Play the word being built. Returns { ok, message, points } and, on a good word,
  * clears its tiles, scores it, and sets the chain letter to its last letter.
@@ -154,8 +183,15 @@ export function submitWord(state, dictionary) {
   if (word.length < MIN_WORD) {
     return { ok: false, message: `Too short — words need ${MIN_WORD} or more letters.`, points: 0 };
   }
+  if (state.playedWords.has(word)) {
+    return { ok: false, message: `"${word}" is already played this round — find a new word.`, points: 0 };
+  }
   if (state.chainLetter && word[0] !== state.chainLetter) {
-    return { ok: false, message: `Must start with ${state.chainLetter} — that is the chain rule.`, points: 0 };
+    // Chain-safe: when no word in the list starts with the chain letter, any
+    // word is allowed, so a rare ending can never strand the round.
+    if (hasStarterWord(dictionary, state.chainLetter)) {
+      return { ok: false, message: `Must start with ${state.chainLetter} — that is the chain rule.`, points: 0 };
+    }
   }
   if (!dictionary.has(word)) {
     return { ok: false, message: `"${word}" is not in the word list — try another word.`, points: 0 };
@@ -169,6 +205,9 @@ export function submitWord(state, dictionary) {
   state.chainCount += 1;
   state.longestChain = Math.max(state.longestChain, state.chainCount);
   state.chainLetter = word[word.length - 1];
+  state.lastWord = word;
+  state.chainSwapped = false;
+  state.playedWords.add(word);
   state.wordsFound.push({ word, points });
   if (!state.bestWord || points > state.bestWord.points) state.bestWord = { word, points };
   // The chain must stay playable: if no unused tile holds the new chain
@@ -202,17 +241,21 @@ export function ensureChainLetter(state) {
 /**
  * Swap the chain letter for a letter that is in the tray, so a stuck player can
  * keep playing. Costs the chain: the multiplier resets to ×1 and the word being
- * built is cleared. Returns the new chain letter, or null when the tray is empty.
+ * built is cleared. Prefers a letter the dictionary can start a word with.
+ * Returns the new chain letter, or null when the tray is empty.
  */
-export function swapChainLetter(state) {
+export function swapChainLetter(state, dictionary) {
   const present = [];
   for (const tile of state.tray) {
     if (tile && !tile.used && !present.includes(tile.letter.toLowerCase())) present.push(tile.letter.toLowerCase());
   }
   if (present.length === 0) return null;
+  const usable = dictionary ? present.filter((l) => hasStarterWord(dictionary, l)) : present;
+  const pool = usable.length > 0 ? usable : present;
   clearWord(state);
-  state.chainLetter = present[Math.floor(state.random() * present.length)];
+  state.chainLetter = pool[Math.floor(state.random() * pool.length)];
   state.chainCount = 0;
+  state.chainSwapped = true;
   return state.chainLetter;
 }
 
@@ -228,16 +271,15 @@ export function tick(state, dt) {
   }
   state.fallIn -= dt;
   while (state.fallIn <= 0 && !state.over) {
-    state.fallIn += FALL_INTERVAL;
+    state.fallIn += fallInterval(state);
     dropLetter(state);
   }
 }
 
-/** Reset the state in place for a fresh round (same seed stream). */
+/** Reset the state in place for a fresh round, keeping the random stream going
+ * so the opening tiles differ every round instead of repeating the first seed. */
 export function resetGame(state) {
-  const fresh = createGame(1);
-  // Keep the seeded random stream going so replays stay varied, but reset play.
-  fresh.random = state.random;
+  const fresh = createGame(1, state.random);
   fresh.nextTileId = state.nextTileId;
   Object.assign(state, fresh);
 }

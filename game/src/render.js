@@ -12,6 +12,7 @@ export function getElements() {
     chainMult: byId('chainMult'),
     timer: byId('timer'),
     trayCount: byId('trayCount'),
+    nextLetter: byId('nextLetter'),
     trayFill: byId('trayFill'),
     chainLetter: byId('chainLetter'),
     chainHint: byId('chainHint'),
@@ -22,6 +23,8 @@ export function getElements() {
     found: byId('found'),
     foundCount: byId('foundCount'),
     howto: byId('howto'),
+    startBtn: byId('startBtn'),
+    resumeBtn: byId('resumeBtn'),
     endScreen: byId('endScreen'),
     endReason: byId('endReason'),
     endScore: byId('endScore'),
@@ -43,6 +46,8 @@ function renderTray(state, els) {
   els.trayFill.style.width = `${pct}%`;
   els.trayFill.className = pct >= 83 ? 'full' : pct >= 58 ? 'mid' : '';
   els.timer.classList.toggle('warn', state.timeLeft <= 10);
+  // The telegraph: the letter that will rain in next, so the player can plan.
+  if (els.nextLetter) els.nextLetter.textContent = state.nextLetter ?? '—';
 
   for (let slot = 0; slot < TRAY_SIZE; slot += 1) {
     const tile = state.tray[slot];
@@ -108,7 +113,9 @@ function renderWord(state, els, dictionary) {
   }
 }
 
-/** Draw the chain banner: the letter the next word must start with. */
+/** Draw the chain banner: the letter the next word must start with. The hint is
+ * always true about where the letter came from: the last word played, or a
+ * swap (which never claims a word ended in that letter). */
 function renderChain(state, els) {
   if (state.chainLetter === null) {
     els.chainLetter.textContent = 'any letter';
@@ -116,7 +123,9 @@ function renderChain(state, els) {
   } else {
     const upper = state.chainLetter.toUpperCase();
     els.chainLetter.textContent = upper;
-    els.chainHint.textContent = `Your last word ended in ${upper}, so the next one starts with it.`;
+    els.chainHint.textContent = state.chainSwapped
+      ? `Chain swapped — next word must start with ${upper}.`
+      : `Your last word ended in ${upper}, so the next one starts with it.`;
   }
 }
 
