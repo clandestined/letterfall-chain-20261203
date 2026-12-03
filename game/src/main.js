@@ -108,10 +108,14 @@ function startClocks() {
     if (filledAfter > filledBefore) sfx.drop();
     renderAll(state, els, DICTIONARY);
     // The Chain Shield just absorbed a tray-full: say so, then clear the flag.
+    // The message names the true number cleared (the state counts it).
     if (state.shieldShattered) {
       state.shieldShattered = false;
       sfx.swap();
-      showFeedback(els, 'Chain Shield shattered — cleared 4 letters!', 'info');
+      const n = state.shieldCleared ?? 0;
+      showFeedback(els, n > 0
+        ? `Chain Shield shattered — cleared ${n} letter${n === 1 ? '' : 's'}!`
+        : 'Chain Shield shattered — but every tile was picked, so nothing cleared.', 'info');
     }
     if (state.over) {
       stopClocks();
@@ -276,7 +280,10 @@ if (shot) {
   if (staged.screen === 'howto') {
     // The start shot is a gameplay hero frame: the board with the first word
     // in progress and a compact how-to strip under it — not the modal, which
-    // would hide two thirds of the game.
+    // would hide two thirds of the game. It also gets a compact banner, so
+    // the first frame reads as instructions, not the same yellow block as
+    // the play frame.
+    document.body.classList.add('start-shot');
     if (els.howtoStrip) els.howtoStrip.hidden = false;
   } else if (staged.screen === 'end') {
     renderEnd(state, els);

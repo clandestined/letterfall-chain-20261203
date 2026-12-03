@@ -1,8 +1,10 @@
 // Screenshot scenes behind ?shot=start|play|chain|end. Each scene stages a
-// curated example flow — STORM → MIST → TRAIN → NIGHT → TIGER — so the four
-// screenshots read as one round moving forward: the play shot shows two words
-// and the third in progress, the chain shot shows four words at ×5 with the
-// fifth in progress, and the end shot shows all five with the highest score.
+// curated example flow — STORM → MIST → TRAIN → NIGHT → TIGERS → SHIELD — so
+// the four screenshots read as one round moving forward: the play shot shows
+// two words and the third in progress, the chain shot shows five words at ×5
+// with the sixth in progress (the fifth, TIGERS, is a 6-letter word, so the
+// frame is a real Shield-earning transaction), and the end shot shows all six
+// with the highest score.
 // The staging only sets the tray's letters (like choosing a seed); every word
 // is then played through the real rules — submitWord validates it, scores it,
 // and moves the chain — so the scores, multipliers and feedback are all real.
@@ -11,11 +13,11 @@ import { LENGTH_BONUS, MIN_WORD, TRAY_SIZE, addTile, canFormWord, createGame, fa
 import { letterValue } from './letters.js';
 
 /** The curated example flow: each word starts with the last letter of the one before. */
-const FLOW = ['storm', 'mist', 'train', 'night', 'tiger'];
+const FLOW = ['storm', 'mist', 'train', 'night', 'tigers', 'shield'];
 /** Words played before the play scene's frame (the third is in progress). */
 const PLAY_WORDS = 2;
-/** Words played before the chain scene's frame (the fifth is in progress). */
-const CHAIN_WORDS = 4;
+/** Words played before the chain scene's frame (the sixth is in progress). */
+const CHAIN_WORDS = 5;
 /** Seconds of rain between one played word and the next. */
 const RAIN_BETWEEN_WORDS = 4;
 /** Longest a staged scene may simulate, in 0.5s steps (a safety cap). */

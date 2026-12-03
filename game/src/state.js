@@ -58,6 +58,8 @@ export function createGame(seed = 1, random = null, dictionary = null) {
     shield: false,
     /** Set when the shield shatters (absorbed a tray-full); the UI reads it. */
     shieldShattered: false,
+    /** How many tiles the last shatter actually cleared; the UI reads it. */
+    shieldCleared: 0,
   };
   // The telegraph: the next letter is drawn up front, so the screen can show
   // what is about to fall. Open with a few letters already in the tray so the
@@ -118,10 +120,14 @@ export function dropLetter(state, quiet = false) {
     if (!quiet) {
       if (state.shield) {
         // The Chain Shield absorbs the tray-full: it shatters and clears the
-        // four lowest-value unused tiles, so the round goes on.
+        // four lowest-value unused tiles, so the round goes on. Release the
+        // word being built first — a picked tile is free again, so the shield
+        // always has tiles to clear, even when all 12 are picked (otherwise
+        // it would clear 0 while the UI says 4).
         state.shield = false;
         state.shieldShattered = true;
-        clearLowestTiles(state, 4);
+        clearWord(state);
+        state.shieldCleared = clearLowestTiles(state, 4);
         return -1;
       }
       state.over = true;
@@ -137,7 +143,8 @@ export function dropLetter(state, quiet = false) {
   return slot;
 }
 
-/** Clear the `n` lowest-value unused tiles (the Chain Shield shattering). */
+/** Clear the `n` lowest-value unused tiles (the Chain Shield shattering).
+ * Returns how many were actually cleared, so the UI can say the true number. */
 function clearLowestTiles(state, n) {
   const unused = [];
   for (let i = 0; i < TRAY_SIZE; i += 1) {
@@ -145,7 +152,9 @@ function clearLowestTiles(state, n) {
     if (tile && !tile.used) unused.push({ slot: i, value: letterValue(tile.letter), id: tile.id });
   }
   unused.sort((a, b) => a.value - b.value || a.id - b.id);
-  for (const t of unused.slice(0, n)) state.tray[t.slot] = null;
+  const removed = unused.slice(0, n);
+  for (const t of removed) state.tray[t.slot] = null;
+  return removed.length;
 }
 
 /** Add the tile at `slot` to the word being built. */
@@ -300,9 +309,13 @@ export function ensureChainLetter(state) {
  */
 export function swapChainLetter(state, dictionary) {
   if (state.chainLetter === null) return null;
+  // Count the WHOLE tray for candidates, picked tiles included: the swap
+  // clears the word being built right after choosing, so a picked tile is
+  // free again — counting only unused tiles would drop a letter (e.g. the
+  // only C, picked in CAT) that the tray can still form a word with.
   const present = [];
   for (const tile of state.tray) {
-    if (tile && !tile.used && !present.includes(tile.letter.toLowerCase())) present.push(tile.letter.toLowerCase());
+    if (tile && !present.includes(tile.letter.toLowerCase())) present.push(tile.letter.toLowerCase());
   }
   // The current letter is not a swap: swapping to it would burn the chain
   // for nothing. When it is the only letter, there is nothing to swap to.
@@ -311,7 +324,7 @@ export function swapChainLetter(state, dictionary) {
   // Count the unplayed words the tray can form from each candidate letter, so
   // the swap lands on a letter that keeps the round going. Ignore the old
   // chain letter here: we are choosing its replacement, not checking against it.
-  const counts = trayLetterCounts(state);
+  const counts = trayLetterCountsAll(state);
   const formable = {};
   for (const word of dictionary) {
     if (state.playedWords.has(word)) continue;
@@ -368,6 +381,21 @@ export function trayLetterCounts(state) {
   for (let slot = 0; slot < TRAY_SIZE; slot += 1) {
     const tile = state.tray[slot];
     if (tile && !tile.used) {
+      const lower = tile.letter.toLowerCase();
+      counts[lower] = (counts[lower] ?? 0) + 1;
+    }
+  }
+  return counts;
+}
+
+/** Letter counts of EVERY tile in the tray, picked ones included. The swap
+ * uses this: it clears the word right after choosing, so a picked tile is
+ * back in play and must count as a candidate. */
+function trayLetterCountsAll(state) {
+  const counts = {};
+  for (let slot = 0; slot < TRAY_SIZE; slot += 1) {
+    const tile = state.tray[slot];
+    if (tile) {
       const lower = tile.letter.toLowerCase();
       counts[lower] = (counts[lower] ?? 0) + 1;
     }

@@ -57,13 +57,24 @@ body.shot *, body.shot *::before, body.shot *::after {
 #fallBar { height: 4px; background: #0d1533; border-radius: 2px; margin: 5px 0 0; overflow: hidden; }
 #fallFill { height: 100%; width: 100%; background: #5ec8e5; transition: width .1s linear; }
 
-/* ---- how-to strip: the one-line rules, shown on the start screenshot ---- */
+/* ---- how-to strip: the one-line rules, shown on the start screenshot.
+   The first line is the instruction, big enough to read at contact-sheet
+   scale; the second is the example chain; the third is the rest of the rules. */
 #howtoStrip {
   margin-top: 14px; background: #101a3d; border: 1px solid #2c3f6e; border-radius: 12px;
-  padding: 12px 18px; font-size: 15px; line-height: 1.5; color: #c6d0ea;
+  padding: 14px 18px; color: #c6d0ea;
 }
 #howtoStrip[hidden] { display: none; }
-#howtoStrip strong { color: #f2b705; }
+#howtoStrip .howto-main { font-size: 22px; font-weight: 800; color: #eef1ff; }
+#howtoStrip .howto-example { font-size: 17px; font-weight: 700; color: #f2b705; margin-top: 5px; letter-spacing: .5px; }
+#howtoStrip .howto-sub { font-size: 14px; line-height: 1.5; color: #a9b6d8; margin-top: 5px; }
+
+/* ---- the start frame reads as instructions, not the same yellow block as
+   the play frame: its banner is compact, the strip does the talking ---- */
+body.start-shot #chainBanner { padding: 8px 14px; margin-top: 10px; }
+body.start-shot .chain-letter { font-size: 24px; }
+body.start-shot .chain-label { font-size: 13px; }
+body.start-shot .chain-hint { font-size: 13px; }
 
 /* ---- chain banner ---- */
 #chainBanner {
@@ -121,8 +132,11 @@ body.storm #rain {
 body.storm #rainStage { border-color: #f2b705; background: linear-gradient(180deg, rgba(242, 183, 5, .12) 0%, rgba(242, 183, 5, .02) 100%); }
 body.storm #fallDrop { border-color: #f2b705; box-shadow: 0 0 22px rgba(242, 183, 5, .7), 0 4px 10px rgba(0, 0, 0, .45); }
 body.storm #fallDrop::before { background: linear-gradient(180deg, transparent, rgba(242, 183, 5, .9)); }
-body.storm #trayFill { background: #ff6b5e; }
-body.storm #timer { color: #ff6b5e; }
+/* In the storm frame the tray meter is the danger signal, not the timer:
+   the meter goes red, taller and glowing, while the time number stays its
+   normal colour so the eye reads the tray first. */
+body.storm #trayMeter { height: 12px; }
+body.storm #trayFill { background: #ff6b5e; box-shadow: 0 0 10px rgba(255, 107, 94, .8); }
 
 /* tray tiles: 12 individual letter tiles in one row — each one its own
    raindrop, tilted a touch, never a row of identical square cards */
