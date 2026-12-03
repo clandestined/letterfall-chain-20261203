@@ -22,6 +22,7 @@ export function getElements() {
     fallLetter: byId('fallDrop') ? byId('fallDrop').querySelector('.fall-letter') : null,
     fallValue: byId('fallDrop') ? byId('fallDrop').querySelector('.fall-value') : null,
     shield: byId('shield'),
+    shieldLabel: byId('shieldLabel'),
     wordWrap: byId('wordWrap'),
     currentWord: byId('currentWord'),
     wordPoints: byId('wordPoints'),
@@ -38,6 +39,7 @@ export function getElements() {
     resumeBtn: byId('resumeBtn'),
     endScreen: byId('endScreen'),
     endReason: byId('endReason'),
+    endShield: byId('endShield'),
     endScore: byId('endScore'),
     endWords: byId('endWords'),
     endChain: byId('endChain'),
@@ -238,6 +240,20 @@ export function renderAll(state, els, dictionary) {
   if (els.shield) {
     els.shield.textContent = state.shield ? 'ON' : '—';
     els.shield.classList.toggle('on', state.shield);
+    // The label says what the shield actually does, so the player sees the
+    // save coming: it absorbs one tray-full. Only when one is held — the
+    // HUD stays compact the rest of the round.
+    if (els.shieldLabel) {
+      els.shieldLabel.textContent = state.shield ? 'Shield · saves 1 overflow' : 'Shield';
+    }
+  }
+  // The storm look is live, not just for screenshots: it engages when the
+  // tray is nearly full (11/12), the same danger the chain frame shows, and
+  // subsides as soon as the player clears room. Staged shots control it
+  // themselves, so leave it alone there.
+  if (!document.body.classList.contains('shot')) {
+    const filledNow = state.tray.filter((t) => t !== null).length;
+    document.body.classList.toggle('storm', filledNow >= 11 && !state.over);
   }
   // Swap is only meaningful once a chain exists; before the first word it
   // would do nothing, so keep it disabled instead of a dead button.
@@ -270,6 +286,18 @@ export function showFeedback(els, message, kind = 'info') {
 /** Fill in the end screen from the finished state. */
 export function renderEnd(state, els) {
   els.endReason.textContent = state.overReason || 'Round over.';
+  // The recap names the save for real: the shatter counter counts every
+  // time the shield absorbed a tray-full this round, so the line only
+  // appears when the shield actually saved the player.
+  if (els.endShield) {
+    const saves = state.shieldShatters ?? 0;
+    els.endShield.hidden = saves === 0;
+    els.endShield.textContent = saves === 1
+      ? 'Shield saved you once.'
+      : saves === 2
+        ? 'Shield saved you twice.'
+        : `Shield saved you ${saves} times.`;
+  }
   els.endScore.textContent = String(state.score);
   els.endWords.textContent = String(state.wordsFound.length);
   els.endChain.textContent = String(state.longestChain);

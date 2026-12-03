@@ -20,7 +20,7 @@
       <div class="stat"><span class="stat-label">Time</span><span id="timer" class="stat-value">90</span></div>
       <div class="stat"><span class="stat-label">Tray</span><span id="trayCount" class="stat-value">0/12</span></div>
       <div class="stat"><span class="stat-label">Best</span><span id="bestScore" class="stat-value">0</span></div>
-      <div class="stat shield-stat"><span class="stat-label">Shield</span><span id="shield" class="stat-value">&mdash;</span></div>
+      <div class="stat shield-stat"><span id="shieldLabel" class="stat-label">Shield</span><span id="shield" class="stat-value">&mdash;</span></div>
       <div class="stat next-stat"><span class="stat-label">Next &rarr;</span><span id="nextLetter" class="stat-value next-letter">&mdash;</span></div>
     </div>
   </header>
@@ -37,12 +37,12 @@
   <div id="howtoStrip" hidden>
     <div class="howto-main">Click or type tiles &middot; Enter to play</div>
     <div class="howto-example">STORM &rarr; MIST &rarr; TRAIN &rarr; NIGHT &rarr; TIGERS &rarr; SHIELD</div>
-    <div class="howto-sub">Each word starts with the last letter of the one before &middot; a full tray ends the round &middot; chain words to multiply up to &times;5 &middot; 6+ letters or J/Q/X/Z earns a Shield</div>
+    <div class="howto-sub">Each word starts with the last letter of the one before &middot; at 12/12, play before the next drop &middot; chain words to multiply up to &times;5 &middot; 6+ letters or J/Q/X/Z earns a Shield</div>
   </div>
 
   <main id="board">
     <section id="trayWrap">
-      <h2>The tray <span class="sub">letters rain in here — if it fills, the round ends</span></h2>
+      <h2>The tray <span class="sub">letters rain in here — at 12/12, play before the next drop</span></h2>
       <div id="rainStage" aria-hidden="true">
         <span class="rain-label">Next falling</span>
         <div id="fallDrop"><span class="fall-letter">&mdash;</span><span class="fall-value">1</span></div>
@@ -80,7 +80,8 @@
         <li><strong>Build a word.</strong> Click tiles or type letters. A word needs at least 3 letters.</li>
         <li><strong>The chain.</strong> The <em>last</em> letter of your word is the <em>first</em>
         letter of the next. Plan your ending.</li>
-        <li><strong>The tray is the clock.</strong> If all 12 slots fill, the round ends — and the
+        <li><strong>The tray is the clock.</strong> At 12/12 the tray is full — play a word before
+        the next letter drops, or the round ends when it has nowhere to go. The
         rain falls faster as it fills, as you score words, and in the second half of the round.
         You also have 90 seconds.</li>
         <li><strong>Chain Shield.</strong> A word of 6+ letters, or one using J, Q, X or Z, earns a
@@ -103,6 +104,7 @@
     <div class="panel">
       <h2>Round over</h2>
       <p id="endReason" class="lede"></p>
+      <p id="endShield" class="end-shield" hidden></p>
       <div class="end-stats">
         <div class="stat"><span class="stat-label">Final score</span><span id="endScore" class="stat-value">0</span></div>
         <div class="stat"><span class="stat-label">Words</span><span id="endWords" class="stat-value">0</span></div>

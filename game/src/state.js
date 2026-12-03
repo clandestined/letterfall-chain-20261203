@@ -60,6 +60,9 @@ export function createGame(seed = 1, random = null, dictionary = null) {
     shieldShattered: false,
     /** How many tiles the last shatter actually cleared; the UI reads it. */
     shieldCleared: 0,
+    /** How many times the shield has saved the round in total; the end
+     * screen's recap reads it, so the player sees the save really happened. */
+    shieldShatters: 0,
   };
   // The telegraph: the next letter is drawn up front, so the screen can show
   // what is about to fall. Open with a few letters already in the tray so the
@@ -126,6 +129,7 @@ export function dropLetter(state, quiet = false) {
         // it would clear 0 while the UI says 4).
         state.shield = false;
         state.shieldShattered = true;
+        state.shieldShatters += 1;
         clearWord(state);
         state.shieldCleared = clearLowestTiles(state, 4);
         return -1;

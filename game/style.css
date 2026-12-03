@@ -237,8 +237,11 @@ button:disabled { opacity: .45; cursor: default; }
 #found .link-letter, #endFound .link-letter { color: #f2b705; }
 #found .chain-arrow, #endFound .chain-arrow { color: #5ec8e5; font-weight: 900; font-size: 16px; }
 #found .chain-item, #endFound .chain-item { display: inline-flex; align-items: center; gap: 8px; }
-/* The shield stat: amber ON when a Chain Shield is held. */
+/* The shield stat: amber ON when a Chain Shield is held. The label names what
+   the shield does when one is held ("Shield · saves 1 overflow"), so keep it
+   on one line instead of wrapping. */
 .shield-stat .stat-value.on { color: #f2b705; }
+.shield-stat .stat-label { white-space: nowrap; }
 
 /* ---- overlays: dark night-rain panels, not white cards ---- */
 .overlay {
@@ -265,6 +268,9 @@ button:disabled { opacity: .45; cursor: default; }
 .end-stats .stat-value { color: #eef1ff; }
 .end-stats .stat-value.nowrap { font-size: 19px; white-space: nowrap; }
 .end-best { font-size: 15px; color: #a9b6d8; margin: 4px 0 0; }
+/* The shield recap on the end screen: amber, so the save the player earned
+   reads as a highlight of the round, not a footnote. */
+.end-shield { font-size: 15px; font-weight: 800; color: #f2b705; margin: 0 0 12px; }
 .end-best .new-best {
   background: #f2b705; color: #231a02; border-radius: 999px; padding: 2px 10px;
   font-size: 13px; font-weight: 800; margin-left: 6px;

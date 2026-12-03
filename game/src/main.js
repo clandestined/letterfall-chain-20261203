@@ -240,9 +240,13 @@ els.currentWord.addEventListener('click', (event) => {
 window.addEventListener('keydown', (event) => {
   const key = event.key;
   if (key === 'Escape' && !els.howto.hidden) {
-    // Close the How-to panel; if a round was running, pick the clocks back up.
-    els.howto.hidden = true;
-    if (roundActive && !state.over) startClocks();
+    // Escape only resumes an active round. Before the first round starts
+    // there is no clock to resume, so the panel stays until Start is pressed:
+    // closing it would leave board input live with no clock running.
+    if (roundActive && !state.over) {
+      els.howto.hidden = true;
+      startClocks();
+    }
     event.preventDefault();
     return;
   }
