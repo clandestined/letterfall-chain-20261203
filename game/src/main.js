@@ -17,8 +17,7 @@ import {
   swapChainLetter,
   tick,
 } from './state.js';
-import { getElements, renderAll, renderEnd, showFeedback } from './render.js';
-import { gameForShot, stageShot } from './shots.js';
+import { getElements, renderAll, renderEnd, showFeedback, showScorePop } from './render.js';
 import { sfx } from './audio.js';
 import { floatPoints, flashWord } from './fx.js';
 
@@ -60,9 +59,12 @@ const seed = Number(params.get('seed') ?? 1) || 1;
 // In shot mode the page is a still frame: no transitions or animations, so the
 // tray meter and tiles never get caught mid-flight in a screenshot.
 if (shot) document.body.classList.add('shot');
+// The screenshot scenes live in shots.js, loaded only when a shot is staged,
+// so normal play never pays for the autopilot.
+const shots = shot ? await import('./shots.js') : null;
 
 const els = getElements();
-let state = shot ? gameForShot(seed, DICTIONARY) : createGame(seed, null, DICTIONARY);
+let state = shot ? shots.gameForShot(seed, DICTIONARY) : createGame(seed, null, DICTIONARY);
 let timerId = null;
 /** True once a round has started and not yet ended (for the how-to pause). */
 let roundActive = false;
@@ -85,6 +87,8 @@ function saveBest(value) {
   }
 }
 if (!shot) state.best = loadBest();
+// The mute button shows the persisted mute state from the start.
+if (els.muteBtn && sfx.isMuted()) els.muteBtn.textContent = 'Unmute';
 
 /** Stop the live clocks (used for staged screenshots, the end screen, and the how-to pause). */
 function stopClocks() {
@@ -103,6 +107,12 @@ function startClocks() {
     const filledAfter = state.tray.filter((t) => t !== null).length;
     if (filledAfter > filledBefore) sfx.drop();
     renderAll(state, els, DICTIONARY);
+    // The Chain Shield just absorbed a tray-full: say so, then clear the flag.
+    if (state.shieldShattered) {
+      state.shieldShattered = false;
+      sfx.swap();
+      showFeedback(els, 'Chain Shield shattered — cleared 4 letters!', 'info');
+    }
     if (state.over) {
       stopClocks();
       roundActive = false;
@@ -221,11 +231,19 @@ els.currentWord.addEventListener('click', (event) => {
 });
 
 // Keyboard: type a letter to add it, Backspace to take one back,
-// Enter to submit, Tab to swap the chain letter, Escape to clear the word.
+// Enter to submit, Tab to swap the chain letter, Escape to clear the word
+// (or close the How-to panel when it is open).
 window.addEventListener('keydown', (event) => {
+  const key = event.key;
+  if (key === 'Escape' && !els.howto.hidden) {
+    // Close the How-to panel; if a round was running, pick the clocks back up.
+    els.howto.hidden = true;
+    if (roundActive && !state.over) startClocks();
+    event.preventDefault();
+    return;
+  }
   if (!els.howto.hidden || !els.endScreen.hidden || state.over) return;
   sfx.unlock();
-  const key = event.key;
   if (/^[a-zA-Z]$/.test(key)) {
     if (addLetterKey(state, key.toUpperCase())) {
       renderAll(state, els, DICTIONARY);
@@ -250,8 +268,10 @@ window.addEventListener('keydown', (event) => {
 // A staged screenshot (?shot=...): play the scene forward, draw it once, and
 // leave the clocks stopped so the frame is stable for the screenshot.
 if (shot) {
-  const staged = stageShot(shot, state, DICTIONARY);
+  const staged = shots.stageShot(shot, state, DICTIONARY);
+  if (staged.storm) document.body.classList.add('storm');
   renderAll(state, els, DICTIONARY);
+  if (staged.scorePop) showScorePop(els, staged.scorePop);
   if (staged.feedback) showFeedback(els, staged.feedback, staged.kind);
   if (staged.screen === 'howto') {
     // The start shot is a gameplay hero frame: the board with the first word

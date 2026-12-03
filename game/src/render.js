@@ -17,6 +17,12 @@ export function getElements() {
     chainLetter: byId('chainLetter'),
     chainHint: byId('chainHint'),
     tray: byId('tray'),
+    rainStage: byId('rainStage'),
+    fallDrop: byId('fallDrop'),
+    fallLetter: byId('fallDrop') ? byId('fallDrop').querySelector('.fall-letter') : null,
+    fallValue: byId('fallDrop') ? byId('fallDrop').querySelector('.fall-value') : null,
+    shield: byId('shield'),
+    wordWrap: byId('wordWrap'),
     currentWord: byId('currentWord'),
     wordPoints: byId('wordPoints'),
     feedback: byId('feedback'),
@@ -44,6 +50,22 @@ export function getElements() {
 
 /** Tile ids already drawn, so a newly rained-in letter can pop in once. */
 const seenTiles = new Set();
+
+/** Draw the rain stage: the next letter falling as a visible raindrop, with
+ * its light trail, above the tray. The drop's height is the countdown to the
+ * next fall, so the rain is unmistakable. */
+function renderRain(state, els) {
+  if (!els.fallDrop || !els.rainStage) return;
+  const letter = state.nextLetter ?? '—';
+  if (els.fallLetter) els.fallLetter.textContent = letter;
+  if (els.fallValue) els.fallValue.textContent = letter === '—' ? '' : String(letterValue(letter));
+  const interval = fallInterval(state);
+  const progress = Math.max(0, Math.min(1, 1 - state.fallIn / interval));
+  const stageH = els.rainStage.clientHeight || 78;
+  const travel = Math.max(0, stageH - 52);
+  els.fallDrop.style.top = `${2 + progress * travel}px`;
+  els.fallDrop.classList.toggle('urgent', progress > 0.8);
+}
 
 /** Draw the 12 tray slots. Clicks are handled by delegation in main.js. */
 function renderTray(state, els) {
@@ -92,7 +114,9 @@ function renderTray(state, els) {
   }
 }
 
-/** Draw the word being built and what it would score (only when it is a word). */
+/** Draw the word being built and what it would score (only when it is a word).
+ * The word is a row of glowing dark tiles, and the badge names the letter the
+ * word will set as the next chain letter. */
 function renderWord(state, els, dictionary) {
   const word = currentWordString(state);
   els.currentWord.innerHTML = '';
@@ -111,6 +135,11 @@ function renderWord(state, els, dictionary) {
     span.textContent = word[i];
     els.currentWord.appendChild(span);
   }
+  // The badge: the last letter of this word is the next word's first letter.
+  const badge = document.createElement('span');
+  badge.className = 'next-badge';
+  badge.textContent = `→ next: ${word[word.length - 1]}`;
+  els.currentWord.appendChild(badge);
   // The preview is honest: it only promises points for a word that would score.
   const lower = word.toLowerCase();
   els.wordPoints.style.color = '';
@@ -167,17 +196,22 @@ function appendWordChip(container, word, points) {
   container.appendChild(chip);
 }
 
-/** A word list joined by chain arrows, so the chain twist is visible. */
+/** A word list joined by chain arrows, so the chain twist is visible. Each
+ * arrow travels with the word after it, so an arrow never dangles alone at a
+ * line end when the list wraps. */
 function renderWordList(container, wordsFound) {
   container.innerHTML = '';
   wordsFound.forEach((found, i) => {
+    const item = document.createElement('span');
+    item.className = 'chain-item';
     if (i > 0) {
       const arrow = document.createElement('span');
       arrow.className = 'chain-arrow';
       arrow.textContent = '→';
-      container.appendChild(arrow);
+      item.appendChild(arrow);
     }
-    appendWordChip(container, found.word, found.points);
+    appendWordChip(item, found.word, found.points);
+    container.appendChild(item);
   });
 }
 
@@ -198,16 +232,33 @@ function renderFound(state, els) {
 /** Draw every live part of the screen from the state. */
 export function renderAll(state, els, dictionary) {
   els.score.textContent = String(state.score);
-  els.chainMult.textContent = `×${Math.min(state.chainCount + 1, 5)}`;
+  els.chainMult.textContent = `×${chainMultiplier(state)}`;
   els.timer.textContent = String(Math.ceil(state.timeLeft));
   if (els.bestScore) els.bestScore.textContent = String(state.best);
+  if (els.shield) {
+    els.shield.textContent = state.shield ? 'ON' : '—';
+    els.shield.classList.toggle('on', state.shield);
+  }
   // Swap is only meaningful once a chain exists; before the first word it
   // would do nothing, so keep it disabled instead of a dead button.
   if (els.swapBtn) els.swapBtn.disabled = state.chainLetter === null || state.over;
   renderChain(state, els);
+  renderRain(state, els);
   renderTray(state, els);
   renderWord(state, els, dictionary);
   renderFound(state, els);
+}
+
+/** Show a static score popup over the word box (staged chain screenshot:
+ * the last word's points, floating where the live game would float them). */
+export function showScorePop(els, text) {
+  if (!text || !els.wordWrap) return;
+  const old = els.wordWrap.querySelector('.score-pop');
+  if (old) old.remove();
+  const el = document.createElement('span');
+  el.className = 'score-pop';
+  el.textContent = text;
+  els.wordWrap.appendChild(el);
 }
 
 /** Show a feedback message: 'good' (green), 'bad' (red) or 'info' (grey). */

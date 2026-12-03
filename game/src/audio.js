@@ -5,8 +5,24 @@
 // breaks the game.
 let ctx = null;
 let enabled = false;
-/** True once the player muted the sound. */
-let muted = false;
+/** True once the player muted the sound. Kept in local storage, so the choice
+ * survives a reload (guarded: a sandboxed page may refuse storage). */
+const MUTE_KEY = 'letterfall-chain-muted';
+function loadMuted() {
+  try {
+    return window.localStorage.getItem(MUTE_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+function saveMuted(value) {
+  try {
+    window.localStorage.setItem(MUTE_KEY, value ? '1' : '0');
+  } catch {
+    // Storage is a nicety; the game plays on without it.
+  }
+}
+let muted = loadMuted();
 
 /** The shared AudioContext, created lazily. Null when audio is unavailable. */
 function ensure() {
@@ -36,6 +52,7 @@ export const sfx = {
   /** Flip the mute and return the new state. */
   toggleMute() {
     muted = !muted;
+    saveMuted(muted);
     return muted;
   },
   /** One short tone. Does nothing before unlock, when muted, or when audio is unavailable. */

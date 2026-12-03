@@ -20,6 +20,7 @@
       <div class="stat"><span class="stat-label">Time</span><span id="timer" class="stat-value">90</span></div>
       <div class="stat"><span class="stat-label">Tray</span><span id="trayCount" class="stat-value">0/12</span></div>
       <div class="stat"><span class="stat-label">Best</span><span id="bestScore" class="stat-value">0</span></div>
+      <div class="stat shield-stat"><span class="stat-label">Shield</span><span id="shield" class="stat-value">&mdash;</span></div>
       <div class="stat next-stat"><span class="stat-label">Next &rarr;</span><span id="nextLetter" class="stat-value next-letter">&mdash;</span></div>
     </div>
   </header>
@@ -40,6 +41,10 @@
   <main id="board">
     <section id="trayWrap">
       <h2>The tray <span class="sub">letters rain in here — if it fills, the round ends</span></h2>
+      <div id="rainStage" aria-hidden="true">
+        <span class="rain-label">Next falling</span>
+        <div id="fallDrop"><span class="fall-letter">&mdash;</span><span class="fall-value">1</span></div>
+      </div>
       <div id="tray"></div>
     </section>
 
@@ -74,7 +79,11 @@
         <li><strong>The chain.</strong> The <em>last</em> letter of your word is the <em>first</em>
         letter of the next. Plan your ending.</li>
         <li><strong>The tray is the clock.</strong> If all 12 slots fill, the round ends — and the
-        rain falls faster as it fills. You also have 90 seconds.</li>
+        rain falls faster as it fills, as you score words, and in the second half of the round.
+        You also have 90 seconds.</li>
+        <li><strong>Chain Shield.</strong> A word of 6+ letters, or one using J, Q, X or Z, earns a
+        shield: it absorbs one tray-full, shattering and clearing 4 letters instead of ending
+        the round.</li>
         <li><strong>Scoring.</strong> Letter values plus a length bonus, times your chain multiplier
         (&times;1 up to &times;5). J, Q, X and Z are worth the most.</li>
         <li><strong>Stuck?</strong> <strong>Swap chain letter</strong> picks a letter in the tray,

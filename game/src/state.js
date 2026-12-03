@@ -54,6 +54,10 @@ export function createGame(seed = 1, random = null, dictionary = null) {
     nextTileId: 1,
     best: 0,
     newBest: false,
+    /** A Chain Shield, earned by a 6+ letter word or one using J/Q/X/Z. */
+    shield: false,
+    /** Set when the shield shatters (absorbed a tray-full); the UI reads it. */
+    shieldShattered: false,
   };
   // The telegraph: the next letter is drawn up front, so the screen can show
   // what is about to fall. Open with a few letters already in the tray so the
@@ -86,13 +90,19 @@ export function chainMultiplier(state) {
   return Math.min(state.chainCount + 1, MAX_CHAIN_MULT);
 }
 
-/** Seconds between falling letters: the rain quickens as the tray fills, so
- * the danger is visible and the pace rises with it. */
+/** Seconds between falling letters: the rain quickens as the tray fills, as
+ * the player scores words, and in the second half of the round — so the tray,
+ * not the timer, ends more rounds once the player gets going. */
 export function fallInterval(state) {
   const filled = state.tray.filter((t) => t !== null).length;
-  if (filled >= 10) return 1.5;
-  if (filled >= 7) return 2.0;
-  return FALL_INTERVAL;
+  let interval = FALL_INTERVAL;
+  if (filled >= 10) interval = 1.5;
+  else if (filled >= 7) interval = 2.0;
+  interval -= Math.min(0.8, state.wordsFound.length * 0.08);
+  const elapsed = ROUND_SECONDS - state.timeLeft;
+  if (elapsed >= 60) interval -= 0.5;
+  else if (elapsed >= 45) interval -= 0.25;
+  return Math.max(0.9, interval);
 }
 
 /**
@@ -106,6 +116,14 @@ export function dropLetter(state, quiet = false) {
   for (let i = 0; i < TRAY_SIZE; i += 1) if (state.tray[i] === null) empties.push(i);
   if (empties.length === 0) {
     if (!quiet) {
+      if (state.shield) {
+        // The Chain Shield absorbs the tray-full: it shatters and clears the
+        // four lowest-value unused tiles, so the round goes on.
+        state.shield = false;
+        state.shieldShattered = true;
+        clearLowestTiles(state, 4);
+        return -1;
+      }
       state.over = true;
       state.overReason = 'The tray filled up — no room for the next letter.';
     }
@@ -117,6 +135,17 @@ export function dropLetter(state, quiet = false) {
   state.nextTileId += 1;
   state.nextLetter = drawLetter(state.random);
   return slot;
+}
+
+/** Clear the `n` lowest-value unused tiles (the Chain Shield shattering). */
+function clearLowestTiles(state, n) {
+  const unused = [];
+  for (let i = 0; i < TRAY_SIZE; i += 1) {
+    const tile = state.tray[i];
+    if (tile && !tile.used) unused.push({ slot: i, value: letterValue(tile.letter), id: tile.id });
+  }
+  unused.sort((a, b) => a.value - b.value || a.id - b.id);
+  for (const t of unused.slice(0, n)) state.tray[t.slot] = null;
 }
 
 /** Add the tile at `slot` to the word being built. */
@@ -221,6 +250,13 @@ export function submitWord(state, dictionary) {
   state.playedWords.add(word);
   state.wordsFound.push({ word, points });
   if (!state.bestWord || points > state.bestWord.points) state.bestWord = { word, points };
+  // Chain Shield: a long word (6+ letters) or one using a rare letter
+  // (J, Q, X, Z) earns a shield. It absorbs one tray-full.
+  let shieldNote = '';
+  if (!state.shield && (word.length >= 6 || /[jqxz]/.test(word))) {
+    state.shield = true;
+    shieldNote = ' Chain Shield earned — it will absorb one tray-full!';
+  }
   // The chain must stay playable: if no unused tile holds the new chain
   // letter, rain one in (into an empty slot) so the next word is possible.
   ensureChainLetter(state);
@@ -229,7 +265,7 @@ export function submitWord(state, dictionary) {
   const nextMult = chainMultiplier(state);
   return {
     ok: true,
-    message: `+${points} for "${word.toUpperCase()}". Chain ×${nextMult}! Next word must start with ${state.chainLetter.toUpperCase()}.`,
+    message: `+${points} for "${word.toUpperCase()}". Chain ×${nextMult}! Next word must start with ${state.chainLetter.toUpperCase()}.${shieldNote}`,
     points,
   };
 }
@@ -254,10 +290,13 @@ export function ensureChainLetter(state) {
 /**
  * Swap the chain letter for a letter that is in the tray, so a stuck player can
  * keep playing. Costs the chain: the multiplier resets to ×1 and the word being
- * built is cleared. Prefers a letter the dictionary can start a word with.
- * Returns the new chain letter, or null when there is nothing to swap to.
- * Never swaps to the same letter, never touches the multiplier when it does
- * nothing, and is not active before the first word (no chain yet).
+ * built is cleared. Prefers a letter the tray can actually form an unplayed
+ * word with — a swap onto a letter with no word in the tray wastes the chain.
+ * Falls back to a letter the dictionary can start a word with, then to any
+ * letter in the tray. Returns the new chain letter, or null when there is
+ * nothing to swap to. Never swaps to the same letter, never touches the
+ * multiplier when it does nothing, and is not active before the first word
+ * (no chain yet).
  */
 export function swapChainLetter(state, dictionary) {
   if (state.chainLetter === null) return null;
@@ -269,8 +308,26 @@ export function swapChainLetter(state, dictionary) {
   // for nothing. When it is the only letter, there is nothing to swap to.
   const others = present.filter((l) => l !== state.chainLetter);
   if (others.length === 0) return null;
-  const usable = dictionary ? others.filter((l) => hasStarterWord(dictionary, l)) : others;
-  const pool = usable.length > 0 ? usable : others;
+  // Count the unplayed words the tray can form from each candidate letter, so
+  // the swap lands on a letter that keeps the round going. Ignore the old
+  // chain letter here: we are choosing its replacement, not checking against it.
+  const counts = trayLetterCounts(state);
+  const formable = {};
+  for (const word of dictionary) {
+    if (state.playedWords.has(word)) continue;
+    if (!others.includes(word[0])) continue;
+    if (!canFormWord(state, counts, word, true)) continue;
+    formable[word[0]] = (formable[word[0]] ?? 0) + 1;
+  }
+  const withWords = others.filter((l) => formable[l] > 0);
+  let pool;
+  if (withWords.length > 0) {
+    const best = Math.max(...withWords.map((l) => formable[l]));
+    pool = withWords.filter((l) => formable[l] === best);
+  } else {
+    const usable = dictionary ? others.filter((l) => hasStarterWord(dictionary, l)) : others;
+    pool = usable.length > 0 ? usable : others;
+  }
   clearWord(state);
   state.chainLetter = pool[Math.floor(state.random() * pool.length)];
   state.chainCount = 0;
@@ -304,8 +361,9 @@ export function resetGame(state, dictionary = null) {
   Object.assign(state, fresh);
 }
 
-/** Letter counts of the unused tray tiles, for word-formability checks. */
-function trayLetterCounts(state) {
+/** Letter counts of the unused tray tiles, for word-formability checks.
+ * Exported for shots.js (the autopilot's findWord lives there). */
+export function trayLetterCounts(state) {
   const counts = {};
   for (let slot = 0; slot < TRAY_SIZE; slot += 1) {
     const tile = state.tray[slot];
@@ -318,10 +376,12 @@ function trayLetterCounts(state) {
 }
 
 /** True when the tray can form `word` from its unused tiles, honouring the
- * chain letter (a word must start with it when one is set). */
-function canFormWord(state, counts, word) {
+ * chain letter (a word must start with it when one is set) — unless
+ * `ignoreChain`, for the swap check, which asks about a NEW chain letter.
+ * Exported for shots.js (the autopilot's findWord lives there). */
+export function canFormWord(state, counts, word, ignoreChain = false) {
   if (word.length < MIN_WORD) return false;
-  if (state.chainLetter && word[0] !== state.chainLetter) return false;
+  if (!ignoreChain && state.chainLetter && word[0] !== state.chainLetter) return false;
   const need = {};
   for (const letter of word) {
     need[letter] = (need[letter] ?? 0) + 1;
@@ -340,51 +400,4 @@ export function hasFormableWord(state, dictionary) {
     if (canFormWord(state, counts, word)) return true;
   }
   return false;
-}
-
-/**
- * Autopilot helper: the best word the tray can form right now (longest, then
- * highest value), honouring the chain letter. Returns the word and the slots
- * it uses, or null when the tray holds no word. Never suggests a word already
- * played this round, and never a word that would strand the chain: the word's
- * last letter must start at least one dictionary word, so the round can go on.
- */
-export function findWord(state, dictionary) {
-  const available = [];
-  for (let slot = 0; slot < TRAY_SIZE; slot += 1) {
-    const tile = state.tray[slot];
-    if (tile && !tile.used) available.push({ letter: tile.letter, slot });
-  }
-  if (available.length < MIN_WORD) return null;
-  const counts = trayLetterCounts(state);
-  // Letters that can open a next word, so a played word never dead-ends.
-  const starters = new Set();
-  for (const word of dictionary) starters.add(word[0]);
-  let best = null;
-  let bestValue = -1;
-  for (const word of dictionary) {
-    if (state.playedWords.has(word)) continue;
-    if (!starters.has(word[word.length - 1])) continue;
-    if (!canFormWord(state, counts, word)) continue;
-    let value = 0;
-    for (const letter of word) value += letterValue(letter);
-    value += LENGTH_BONUS * (word.length - MIN_WORD);
-    const score = value * 100 + word.length;
-    if (score > bestValue) {
-      bestValue = score;
-      best = word;
-    }
-  }
-  if (!best) return null;
-  // Map the word back onto tray slots, in order (tray tiles are capitals,
-  // the word is lowercase — compare lowercase).
-  const used = new Set();
-  const slots = [];
-  for (const letter of best) {
-    const found = available.find((t) => t.letter.toLowerCase() === letter && !used.has(t.slot));
-    if (!found) return null;
-    used.add(found.slot);
-    slots.push(found.slot);
-  }
-  return { word: best, slots };
 }

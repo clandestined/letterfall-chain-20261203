@@ -26,14 +26,19 @@ letter + filling tray) are the whole game.
 - **The chain.** The last letter of the word you just played is the first letter
   your next word must start with.
 - **The tray is the clock.** A letter rains in every 2.5 seconds, faster as the tray
-  fills (2s past 7 letters, 1.5s past 10). If all 12 slots fill, the round ends.
+  fills (2s past 7 letters, 1.5s past 10), faster still as you score words and in
+  the second half of the round. If all 12 slots fill, the round ends. The rain
+  stage above the tray shows the next letter falling, so you can plan ahead.
   Playing a word clears its letters. You also have 90 seconds. The HUD shows the
   next letter that is about to fall, so you can plan ahead.
 - **Scoring.** Points are the letters' values plus a length bonus, times your chain
   multiplier (consecutive good words raise it: ×1, ×2, ×3 … up to ×5). The values
   are the game's own chain-tuned scale (1/2/3/4/6): chain-friendly letters are
-  cheap, J, Q, X and Z are worth the most. Words come from a 23,149-word list
+  cheap, J, Q, X and Z are worth the most. Words come from a 22,395-word list
   (`game/data/words.txt`), and a word can only be played once per round.
+- **Chain Shield.** A word of 6+ letters, or one using J, Q, X or Z, earns a shield:
+  it absorbs one tray-full, shattering and clearing 4 letters instead of ending
+  the round.
 
 ## Play it
 
@@ -52,7 +57,7 @@ http://localhost:8080). Keyboard and mouse.
 - `game/src/letters.js` — letter values and the falling-letter bag.
 - `game/src/audio.js` — WebAudio blips (no audio files).
 - `game/src/fx.js` — floating score popups and the word-box flash.
-- `game/data/words.txt` — the word list (23,149 common English words, 3–8 letters),
+- `game/data/words.txt` — the word list (22,395 common English words, 3–8 letters),
   loaded as a plain-text asset so it costs no source bytes.
 - `main.ts` — hands the game in (copies `game/` + `screenshots/`, writes `dossier.json`).
 - `screenshots/` — 4 screenshots: how-to-play, a round in progress, a high chain, the end of a round.

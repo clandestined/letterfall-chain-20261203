@@ -7,7 +7,8 @@
 // is then played through the real rules — submitWord validates it, scores it,
 // and moves the chain — so the scores, multipliers and feedback are all real.
 // The same seed always gives the same frames.
-import { TRAY_SIZE, addTile, createGame, findWord, resetGame, submitWord, swapChainLetter, tick } from './state.js';
+import { LENGTH_BONUS, MIN_WORD, TRAY_SIZE, addTile, canFormWord, createGame, fallInterval, resetGame, submitWord, swapChainLetter, tick, trayLetterCounts } from './state.js';
+import { letterValue } from './letters.js';
 
 /** The curated example flow: each word starts with the last letter of the one before. */
 const FLOW = ['storm', 'mist', 'train', 'night', 'tiger'];
@@ -119,23 +120,91 @@ function playOneWord(state, dictionary) {
 }
 
 /**
+ * Autopilot helper: the best word the tray can form right now (longest, then
+ * highest value), honouring the chain letter. Returns the word and the slots
+ * it uses, or null when the tray holds no word. Never suggests a word already
+ * played this round, and never a word that would strand the chain: the word's
+ * last letter must start at least one dictionary word, so the round can go on.
+ */
+export function findWord(state, dictionary) {
+  const available = [];
+  for (let slot = 0; slot < TRAY_SIZE; slot += 1) {
+    const tile = state.tray[slot];
+    if (tile && !tile.used) available.push({ letter: tile.letter, slot });
+  }
+  if (available.length < MIN_WORD) return null;
+  const counts = trayLetterCounts(state);
+  // Letters that can open a next word, so a played word never dead-ends.
+  const starters = new Set();
+  for (const word of dictionary) starters.add(word[0]);
+  let best = null;
+  let bestValue = -1;
+  for (const word of dictionary) {
+    if (state.playedWords.has(word)) continue;
+    if (!starters.has(word[word.length - 1])) continue;
+    if (!canFormWord(state, counts, word)) continue;
+    let value = 0;
+    for (const letter of word) value += letterValue(letter);
+    value += LENGTH_BONUS * (word.length - MIN_WORD);
+    const score = value * 100 + word.length;
+    if (score > bestValue) {
+      bestValue = score;
+      best = word;
+    }
+  }
+  if (!best) return null;
+  // Map the word back onto tray slots, in order (tray tiles are capitals,
+  // the word is lowercase — compare lowercase).
+  const used = new Set();
+  const slots = [];
+  for (const letter of best) {
+    const found = available.find((t) => t.letter.toLowerCase() === letter && !used.has(t.slot));
+    if (!found) return null;
+    used.add(found.slot);
+    slots.push(found.slot);
+  }
+  return { word: best, slots };
+}
+
+/**
+ * Trim the tray to `target` filled slots (removing unused tiles), so the
+ * cover frame reads calm instead of nearly full.
+ */
+function trimTray(state, target) {
+  const filled = () => state.tray.filter((t) => t !== null).length;
+  for (let i = 0; i < TRAY_SIZE && filled() > target; i += 1) {
+    const t = state.tray[i];
+    if (t && !t.used) state.tray[i] = null;
+  }
+}
+
+/**
  * Set `state` to the named scene (start, play, chain or end; any other name is
  * start) and return the screen to show and the feedback line to leave on it.
+ * The chain scene also reports `storm` (the frame is the ×5 climax, so the
+ * page turns up the urgency) and `scorePop` (the last word's points, floated
+ * over the word box as a static popup).
  */
 export function stageShot(name, state, dictionary) {
   resetGame(state, dictionary);
   if (name !== 'play' && name !== 'end' && name !== 'chain') {
-    // Start scene: the first flow word in progress, so the frame is the game
-    // itself — the how-to strip sits under the board instead of a modal.
+    // Start scene: the first flow word in progress, on a calm tray (6-7
+    // filled) — the frame is the game itself, and the how-to strip sits under
+    // the board instead of a modal.
     stageWordInProgress(state, FLOW[0]);
-    return { screen: 'howto', feedback: '', kind: 'info' };
+    trimTray(state, 7);
+    state.fallIn = fallInterval(state) * 0.55;
+    state.shieldShattered = false;
+    return { screen: 'howto', feedback: '', kind: 'info', storm: false, scorePop: '' };
   }
   const wordsToPlay = name === 'end' ? FLOW.length : name === 'chain' ? CHAIN_WORDS : PLAY_WORDS;
   let lastMessage = '';
+  let lastPoints = 0;
   for (let i = 0; i < wordsToPlay; i += 1) {
     const result = playScriptedWord(state, dictionary, FLOW[i]);
     if (!result || state.over) break;
     lastMessage = result.message;
+    lastPoints = result.points;
     tick(state, RAIN_BETWEEN_WORDS);
     if (state.over) break;
   }
@@ -144,10 +213,18 @@ export function stageShot(name, state, dictionary) {
     // being built at the multiplier the HUD already shows.
     const next = FLOW[wordsToPlay];
     stageWordInProgress(state, next);
+    state.fallIn = fallInterval(state) * 0.45;
+    state.shieldShattered = false;
     if (state.chainSwapped) {
-      return { screen: 'play', feedback: `Chain swapped to ${state.chainLetter.toUpperCase()} — the word in progress starts with it.`, kind: 'info' };
+      return { screen: 'play', feedback: `Chain swapped to ${state.chainLetter.toUpperCase()} — the word in progress starts with it.`, kind: 'info', storm: name === 'chain', scorePop: '' };
     }
-    return { screen: 'play', feedback: lastMessage, kind: 'good' };
+    return {
+      screen: 'play',
+      feedback: lastMessage,
+      kind: 'good',
+      storm: name === 'chain',
+      scorePop: name === 'chain' && lastPoints > 0 ? `+${lastPoints}` : '',
+    };
   }
   // End scene: stop playing and let the rain fill the tray, as a player who
   // stalls does, until the round ends on its own.
@@ -161,7 +238,8 @@ export function stageShot(name, state, dictionary) {
     state.best = state.score;
     state.newBest = true;
   }
-  return { screen: 'end', feedback: '', kind: 'info' };
+  state.shieldShattered = false;
+  return { screen: 'end', feedback: '', kind: 'info', storm: false, scorePop: '' };
 }
 
 /** A fresh game for a staged scene, from the seed in the page's URL. */
