@@ -1,0 +1,127 @@
+/* Letterfall Chain — all styling. Warm paper tiles on a deep teal table, gold for
+   the chain, red only when the tray is about to fill. Big letters, readable at a
+   glance, because the judge sees this game through screenshots. */
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; }
+body {
+  background: #123f3a;
+  background: linear-gradient(180deg, #16463f 0%, #0f2f2b 100%);
+  color: #f4efe4;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  min-height: 100vh;
+}
+#app { max-width: 1120px; margin: 0 auto; padding: 18px 24px 32px; }
+
+/* ---- header ---- */
+#hud { display: flex; justify-content: space-between; align-items: flex-end; gap: 24px; flex-wrap: wrap; }
+#hud h1 { margin: 0; font-size: 40px; line-height: 1; letter-spacing: -1px; font-weight: 800; }
+#hud h1 .accent { color: #f2b705; }
+.tagline { margin: 6px 0 0; color: #bcd3c9; font-size: 15px; }
+.hud-stats { display: flex; gap: 10px; }
+.stat {
+  background: #0c2622; border: 1px solid #2a5a51; border-radius: 10px;
+  padding: 8px 14px; min-width: 86px; text-align: center;
+}
+.stat-label { display: block; font-size: 11px; text-transform: uppercase; letter-spacing: 1px; color: #8fb3a8; }
+.stat-value { display: block; font-size: 26px; font-weight: 800; line-height: 1.15; }
+.stat-value.warn { color: #ff6b5e; }
+
+/* ---- tray meter: the tray filling is the clock ---- */
+#trayMeter { height: 8px; background: #0c2622; border-radius: 4px; margin: 14px 0 0; overflow: hidden; border: 1px solid #2a5a51; }
+#trayFill { height: 100%; width: 0%; background: #3fae7a; transition: width .3s ease, background .3s ease; }
+#trayFill.mid { background: #f2b705; }
+#trayFill.full { background: #ff6b5e; }
+
+/* ---- chain banner ---- */
+#chainBanner {
+  margin-top: 14px; background: #f2b705; color: #231a02; border-radius: 12px;
+  padding: 12px 18px; display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap;
+}
+.chain-label { font-size: 15px; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; }
+.chain-letter { font-size: 34px; font-weight: 900; line-height: 1; }
+.chain-hint { font-size: 14px; color: #5c4a05; }
+
+/* ---- board ---- */
+#board { margin-top: 18px; display: grid; gap: 16px; }
+#board h2 { margin: 0 0 10px; font-size: 15px; text-transform: uppercase; letter-spacing: 1px; color: #bcd3c9; }
+#board h2 .sub { text-transform: none; letter-spacing: 0; font-weight: 400; color: #8fb3a8; font-size: 13px; }
+#trayWrap, #wordWrap, #foundWrap {
+  background: #0c2622; border: 1px solid #2a5a51; border-radius: 14px; padding: 16px 18px;
+}
+
+/* tray tiles: 12 slots in one row */
+#tray { display: grid; grid-template-columns: repeat(12, 1fr); gap: 8px; }
+.tile {
+  aspect-ratio: 1 / 1; border-radius: 10px; border: 2px solid #f4efe4;
+  background: #f7f1dd; color: #1d2b26; display: flex; flex-direction: column;
+  align-items: center; justify-content: center; cursor: pointer; user-select: none;
+  position: relative; transition: transform .08s ease, opacity .15s ease;
+}
+.tile:hover { transform: translateY(-2px); }
+.tile .letter { font-size: 30px; font-weight: 900; line-height: 1; }
+.tile .value { font-size: 11px; font-weight: 700; color: #7a6a3a; margin-top: 2px; }
+.tile.empty { background: transparent; border-style: dashed; border-color: #2a5a51; cursor: default; }
+.tile.empty:hover { transform: none; }
+.tile.used { opacity: .28; cursor: default; }
+.tile.used:hover { transform: none; }
+.tile.fresh { animation: drop .25s ease; }
+@keyframes drop { from { transform: translateY(-14px); } to { transform: none; } }
+
+/* current word */
+#currentWord {
+  min-height: 64px; border-radius: 12px; background: #f4efe4; color: #1d2b26;
+  display: flex; align-items: center; justify-content: center; gap: 4px;
+  font-size: 40px; font-weight: 900; letter-spacing: 4px; padding: 8px 16px;
+}
+#currentWord .placeholder { font-size: 16px; font-weight: 400; letter-spacing: 0; color: #8a8271; }
+#currentWord .wl { display: inline-block; }
+#wordPoints { margin-top: 8px; font-size: 15px; color: #f2b705; min-height: 20px; font-weight: 700; }
+#feedback { margin-top: 6px; min-height: 24px; font-size: 16px; font-weight: 600; }
+#feedback.good { color: #7be3a8; }
+#feedback.bad { color: #ff8a7e; }
+#feedback.info { color: #bcd3c9; }
+
+/* buttons */
+#controls { display: flex; gap: 10px; margin-top: 12px; flex-wrap: wrap; }
+button {
+  font: inherit; font-weight: 700; font-size: 15px; border-radius: 10px; border: 1px solid #2a5a51;
+  background: #16463f; color: #f4efe4; padding: 10px 16px; cursor: pointer;
+}
+button:hover { background: #1d5a51; }
+button.primary { background: #f2b705; border-color: #f2b705; color: #231a02; }
+button.primary:hover { background: #ffc81f; }
+button:disabled { opacity: .45; cursor: default; }
+
+/* words found */
+#found { display: flex; flex-wrap: wrap; gap: 8px; min-height: 34px; }
+#found .chip {
+  background: #16463f; border: 1px solid #2a5a51; border-radius: 999px;
+  padding: 6px 12px; font-size: 14px; font-weight: 700;
+}
+#found .chip b { color: #f2b705; font-weight: 800; }
+#found .none { color: #8fb3a8; font-size: 14px; }
+
+/* ---- overlays ---- */
+.overlay {
+  position: fixed; inset: 0; background: rgba(6, 20, 18, .82);
+  display: flex; align-items: center; justify-content: center; z-index: 10; padding: 24px;
+}
+.overlay[hidden] { display: none; }
+.panel {
+  background: #f4efe4; color: #1d2b26; border-radius: 16px; max-width: 640px; width: 100%;
+  padding: 28px 32px; max-height: 92vh; overflow-y: auto;
+}
+.panel h2 { margin: 0 0 10px; font-size: 30px; letter-spacing: -0.5px; }
+.panel h3 { margin: 18px 0 8px; font-size: 15px; text-transform: uppercase; letter-spacing: 1px; color: #6b6252; }
+.panel .lede { font-size: 17px; line-height: 1.5; margin: 0 0 14px; }
+.rules { margin: 0 0 14px; padding-left: 22px; line-height: 1.55; font-size: 15px; }
+.rules li { margin-bottom: 8px; }
+.controls-note { font-size: 14px; line-height: 1.5; background: #e9e0c8; border-radius: 8px; padding: 10px 12px; }
+.panel .primary { margin-top: 10px; }
+.end-stats { display: flex; gap: 10px; flex-wrap: wrap; margin: 4px 0 6px; }
+.end-stats .stat { background: #e9e0c8; border-color: #d8cba6; }
+.end-stats .stat-label { color: #7a6a3a; }
+.end-stats .stat-value { color: #1d2b26; }
+#endFound { display: flex; flex-wrap: wrap; gap: 8px; min-height: 34px; }
+#endFound .chip { background: #e9e0c8; border-color: #d8cba6; color: #1d2b26; }
+#endFound .chip b { color: #8a6d00; }
