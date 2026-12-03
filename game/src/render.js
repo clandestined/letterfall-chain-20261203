@@ -159,7 +159,9 @@ function renderWord(state, els, dictionary) {
   } else {
     const base = currentWordBase(state);
     const mult = chainMultiplier(state);
-    els.wordPoints.textContent = `Worth ${base} × ${mult} = ${base * mult} points`;
+    // The preview leads with the word and its points, so the payoff reads at
+    // a glance: "SHIELD → 125", not a bare arithmetic line.
+    els.wordPoints.textContent = `${word} → ${base * mult} points`;
   }
 }
 

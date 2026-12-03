@@ -152,7 +152,10 @@ function submit() {
   showFeedback(els, result.message, result.ok ? 'good' : 'bad');
   if (result.ok) {
     sfx.good();
-    floatPoints(`+${result.points}`, els.currentWord);
+    // The floating label names the word it paid for, like the staged chain
+    // frame does: "TIGERS +110", not a bare "+110".
+    const last = state.wordsFound[state.wordsFound.length - 1];
+    floatPoints(`${last.word.toUpperCase()} +${result.points}`, els.currentWord);
     flashWord(els.currentWord);
   } else {
     sfx.bad();
@@ -160,7 +163,7 @@ function submit() {
   renderAll(state, els, DICTIONARY);
 }
 
-/** Swap the chain letter (button and Tab share this). */
+/** Swap the chain letter (button and / share this). */
 function doSwap() {
   if (state.over) return;
   const letter = swapChainLetter(state, DICTIONARY);
@@ -235,8 +238,10 @@ els.currentWord.addEventListener('click', (event) => {
 });
 
 // Keyboard: type a letter to add it, Backspace to take one back,
-// Enter to submit, Tab to swap the chain letter, Escape to clear the word
-// (or close the How-to panel when it is open).
+// Enter to submit, / to swap the chain letter, Escape to clear the word
+// (or close the How-to panel when it is open). Tab is deliberately NOT a
+// game key: it must keep its browser job of moving focus between controls,
+// so keyboard players can Tab to a button and Enter to press it.
 window.addEventListener('keydown', (event) => {
   const key = event.key;
   if (key === 'Escape' && !els.howto.hidden) {
@@ -261,9 +266,13 @@ window.addEventListener('keydown', (event) => {
     if (removeLast(state)) renderAll(state, els, DICTIONARY);
     event.preventDefault();
   } else if (key === 'Enter') {
+    // A focused button gets the Enter itself (its native click): hijacking
+    // it would make a keyboard player unable to press the button they just
+    // tabbed to — Enter on Mute must mute, not submit the word.
+    if (event.target instanceof HTMLButtonElement) return;
     submit();
     event.preventDefault();
-  } else if (key === 'Tab') {
+  } else if (key === '/') {
     doSwap();
     event.preventDefault();
   } else if (key === 'Escape') {

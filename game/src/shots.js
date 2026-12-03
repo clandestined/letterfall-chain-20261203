@@ -225,7 +225,9 @@ export function stageShot(name, state, dictionary) {
       feedback: lastMessage,
       kind: 'good',
       storm: name === 'chain',
-      scorePop: name === 'chain' && lastPoints > 0 ? `+${lastPoints}` : '',
+      // The floating label names the word it paid for, so the payoff reads
+      // on the contact sheet: "TIGERS +110", not a bare "+110".
+      scorePop: name === 'chain' && lastPoints > 0 ? `${FLOW[wordsToPlay - 1].toUpperCase()} +${lastPoints}` : '',
     };
   }
   // End scene: stop playing and let the rain fill the tray, as a player who
